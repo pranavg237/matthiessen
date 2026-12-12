@@ -102,6 +102,7 @@ class Engine:
 
     def warm(self, bar: Bar) -> None:
         self.ledger.mark(bar.symbol, bar.close)
+        self.risk.observe(bar)
         self._day = bar.ts.date()
         for name, strat in self.strats.items():
             symbols = strat.symbols or self.active[name].symbols
@@ -163,6 +164,7 @@ class Engine:
         self.gateway.on_cancels(self.broker.drain_cancels())
         # 2. mark to market
         self.ledger.mark(bar.symbol, bar.close)
+        self.risk.observe(bar)
         # 3. loss limits
         for name, why in self.risk.check_losses(self.active, bar.ts):
             self.ledger.event(name, "halt", why, bar.ts)

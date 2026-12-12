@@ -176,3 +176,29 @@ class SignalStore:
     def count(self) -> tuple[int, int]:
         return (self.db.execute("SELECT COUNT(*) FROM items").fetchone()[0],
                 self.db.execute("SELECT COUNT(*) FROM signals").fetchone()[0])
+
+
+class UnionSignals:
+    """Read-only view over several SignalStores (e.g. the XBRL history and the live poller's
+    store). One item can be in more than one, as when the live poller wrote a press-release
+    estimate and XBRL later wrote the filed number under the same item id: the earliest
+    availability wins, since that is when we could first have acted on it."""
+
+    def __init__(self, *stores):
+        self.stores = [s for s in stores if s is not None]
+
+    def query(self, symbol: str, kind: str, start, end) -> list[tuple[datetime, float, dict]]:
+        best: dict = {}
+        for i, st in enumerate(self.stores):
+            for ts, value, meta in st.query(symbol, kind, start, end):
+                # within one symbol and kind, the fiscal period identifies the item
+                pe = (meta or {}).get("period_end")
+                key = ("period", pe) if pe else (ts, value, i)
+                if key not in best or ts < best[key][0]:
+                    best[key] = (ts, value, meta)
+        return sorted(best.values(), key=lambda r: r[0])
+
+    def freeze(self) -> None:
+        for st in self.stores:
+            if hasattr(st, "freeze"):
+                st.freeze()

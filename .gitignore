@@ -3,6 +3,7 @@
 env
 *.key
 engine/state/
+engine/reports/
 *.db
 *.db-journal
 

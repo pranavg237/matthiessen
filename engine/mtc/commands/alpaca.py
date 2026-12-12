@@ -15,8 +15,14 @@ from pathlib import Path
 
 
 def _symbols(a, firm=None) -> list[str]:
+    given = []
     if getattr(a, "symbols", None):
-        return [s.strip().upper() for s in a.symbols.split(",") if s.strip()]
+        given += [s.strip().upper() for s in a.symbols.split(",") if s.strip()]
+    if getattr(a, "symbols_file", None):            # together with --symbols: the union
+        text = "\n".join(line.split("#")[0] for line in Path(a.symbols_file).read_text().splitlines())
+        given += [s.strip().upper() for s in text.replace(",", " ").split() if s.strip()]
+    if given:
+        return list(dict.fromkeys(given))
     from .. import config as config_mod
     firm = firm or config_mod.load(a.config)
     syms = sorted({s for c in firm.strategies.values() for s in c.symbols})
@@ -136,6 +142,7 @@ def cmd_account(a, root):
 def register(sub, root):
     s = sub.add_parser("alpaca-record", help="append Alpaca bars to the data directory")
     s.add_argument("--symbols", help="comma-separated; default: every symbol in the config")
+    s.add_argument("--symbols-file", help="tickers separated by spaces, commas or newlines; # comments")
     s.add_argument("--timeframe", default="1Day")
     s.add_argument("--start", help="first date when a file doesn't exist yet (default: 2 years ago)")
     s.add_argument("--data")

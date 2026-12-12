@@ -73,6 +73,14 @@ class PEAD(Strategy):
         self._held = {}             # symbol -> [target shares, bars seen since the order]
         self._closing = set()       # symbols we are getting out of
 
+    def seed_breakpoints(self, rows) -> None:
+        """Pre-load the trailing window with (availability, value) pairs, oldest first, so a run
+        that starts today (paper, live) ranks surprises against a full year from its first day,
+        as the backtest does once it has been running a year."""
+        for ts, value in rows:
+            if value == value:                          # not NaN
+                self._bp.add(ts, value)
+
     # ---- helpers ------------------------------------------------------------------
     def _new_signals(self, ts, symbols, ctx):
         """Signals that arrived since each symbol's previous check: [(signal ts, symbol, value)]."""

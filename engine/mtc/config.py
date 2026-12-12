@@ -22,6 +22,10 @@ class Limits:
     daily_loss_limit: float = 500.0     # dollars; breaching it halts the strategy for the day
     price_band_pct: float = 5.0         # reject limit orders this far from the last price
     max_orders_per_min: int = 30
+    # Reject an order worth more than this % of the symbol's average daily dollar volume over the
+    # last 20 sessions (seen by the engine, today excluded). 0 = off. Enforced before any broker
+    # sees the order, so it holds in live trading too, not only in the simulator.
+    max_adv_pct: float = 0.0
 
 
 @dataclass

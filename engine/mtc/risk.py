@@ -8,6 +8,8 @@ from pathlib import Path
 from .config import FirmConfig, Limits
 from .types import Order
 
+ADV_SESSIONS = 20
+
 
 class KillSwitch:
     """File-based so it works even if the engine is wedged: `touch state/KILL` stops all trading,
@@ -36,6 +38,27 @@ class RiskEngine:
         self.kill = kill
         self._recent: dict[str, deque] = defaultdict(deque)
         self._halted_today: dict[str, str] = {}     # strategy -> day halted
+        # A halt must survive a crash or restart: rebuild today's halts from the ledger's events.
+        if hasattr(ledger, "events"):
+            for ts, strategy, _kind, _detail in ledger.events("halt"):
+                self._halted_today[strategy] = str(ts)[:10]
+        self._dv_day: dict[str, list] = {}          # symbol -> [day, dollar volume so far that day]
+        self._dv_hist: dict[str, deque] = defaultdict(lambda: deque(maxlen=ADV_SESSIONS))
+
+    def observe(self, bar) -> None:
+        """Feed every bar (traded or warm-up) so the ADV cap knows each symbol's dollar volume."""
+        day = bar.ts.date()
+        cur = self._dv_day.get(bar.symbol)
+        if cur is None or cur[0] != day:
+            if cur is not None:
+                self._dv_hist[bar.symbol].append(cur[1])
+            cur = self._dv_day[bar.symbol] = [day, 0.0]
+        cur[1] += bar.close * bar.volume
+
+    def adv(self, symbol: str) -> float | None:
+        """Average daily dollar volume over the last completed sessions seen, or None."""
+        h = self._dv_hist.get(symbol)
+        return sum(h) / len(h) if h else None
 
     def check(self, o: Order, limits: Limits, now: datetime, pending: float = 0.0) -> str | None:
         """Return None if the order is allowed, else a human-readable rejection reason.
@@ -57,6 +80,13 @@ class RiskEngine:
         last = self.ledger.last.get(o.symbol)
         if last is None:
             return f"no price yet for {o.symbol}"
+        if limits.max_adv_pct > 0:
+            adv = self.adv(o.symbol)
+            if adv is None or adv <= 0:
+                return f"no volume history for {o.symbol}, so the {limits.max_adv_pct:g}%-of-ADV cap can't be checked"
+            if o.qty * last > adv * limits.max_adv_pct / 100:
+                return (f"order ${o.qty * last:,.0f} is over {limits.max_adv_pct:g}% of {o.symbol}'s "
+                        f"average daily volume (${adv:,.0f})")
         if o.limit is not None and abs(o.limit / last - 1) * 100 > limits.price_band_pct:
             return f"limit {o.limit:g} is more than {limits.price_band_pct:g}% from last {last:g}"
 

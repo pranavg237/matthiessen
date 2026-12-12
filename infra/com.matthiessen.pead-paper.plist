@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Daily PEAD paper run on the prod box. 17:15 local, Mon-Fri: after the 16:45 Eastern settle
+     whether the box runs Eastern or Central time. Install: copy to /Library/LaunchDaemons and
+     `sudo launchctl bootstrap system /Library/LaunchDaemons/com.matthiessen.pead-paper.plist`. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.matthiessen.pead-paper</string>
+  <key>ProgramArguments</key>
+  <array><string>/bin/bash</string><string>/opt/mtc/infra/pead-paper-daily.sh</string></array>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>17</integer><key>Minute</key><integer>15</integer></dict>
+    <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>17</integer><key>Minute</key><integer>15</integer></dict>
+    <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>17</integer><key>Minute</key><integer>15</integer></dict>
+    <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>17</integer><key>Minute</key><integer>15</integer></dict>
+    <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>17</integer><key>Minute</key><integer>15</integer></dict>
+  </array>
+  <key>StandardOutPath</key><string>/opt/mtc/engine/state/pead-paper.log</string>
+  <key>StandardErrorPath</key><string>/opt/mtc/engine/state/pead-paper.log</string>
+</dict>
+</plist>
