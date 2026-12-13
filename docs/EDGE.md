@@ -790,3 +790,60 @@ Cohen, Malloy and Nguyen find that firms whose 10-K barely changes from last yea
 - **Best of 24 books** (Risk Factors, 120-day hold, long−bench): +3.3%/yr, Sharpe 0.59, t 2.2. DSR is 0.68 at 12 trials and 0.57 at 24, well below the 0.95 bar.
 - **Quintiles** are not monotone, and similarity barely varies (quintile means 0.994–0.999).
 - **Verdict:** no edge in 2013–26 10-Ks; shelved. Full numbers: docs/EDGAR.md, "10-K text change". The signals stay in signals.db (`lazy_sim*`) in case they are useful as a filter later.
+
+## Fundamental anomalies for a small book: buybacks, profitability, asset growth   status: pre-registered 2026-12-13, not yet run
+
+Three slow, long-only signals from XBRL that suit our size: they trade a few times a year per
+name, work in small and mid caps where big funds can't fit, and need no shorting. None has been
+tested here before. Each is one trial in a new family. Written before any number was computed.
+
+**Claims (one each).**
+1. **Net share issuance** (`nsi`). Firms whose split-adjusted share count shrank most over the
+   past year (buybacks) beat the equal-weight universe over the next 60 trading days. Sources:
+   Ikenberry, Lakonishok and Vermaelen (1995); Daniel and Titman (2006); Pontiff and Woodgate
+   (2008). Fama and French (2008) find it in all size groups.
+2. **Gross profitability** (`gp`). Firms with the highest gross profit over total assets beat
+   the universe. Source: Novy-Marx (2013).
+3. **Asset growth** (`ag`). Firms whose total assets grew least over the past year beat the
+   universe. Source: Cooper, Gulen and Schill (2008).
+
+**Why they should work, and who is on the other side.** Managers time their own stock: they buy
+back shares when they think it is cheap and issue when it is dear, and investors underreact to
+that information (1). Investors underweight profitability because accounting earnings, not gross
+profit, get the attention, and highly profitable firms look expensive on price ratios (2). Fast
+asset growth through acquisitions and issuance is overextrapolated (3). The counterparties are
+investors chasing growth and stories. All three are published and have weakened since (McLean
+and Pontiff 2016), so expect less than the papers.
+
+**Expected size.** Before costs, long-only against an equal-weight benchmark: 1 to 3%/yr for
+each, if anything is left. A long-minus-benchmark result above 6%/yr net most likely means a
+timing or data error.
+
+**Specification (fixed).**
+- Data: SEC companyfacts (cached), 10-Q, 10-K and their amendments excluded (originals only).
+  Each signal is stamped at the filing's EDGAR acceptance time plus 5 minutes, and uses only
+  facts filed at or before that filing. Values first filed for a period are used; later
+  restatements never replace them.
+- `nsi`: minus log(cover-page shares outstanding in this filing / the same in the company's
+  original 10-Q or 10-K accepted 330 to 400 days earlier), with share counts rescaled for
+  splits detected from the filings (the SUE pipeline's `detect_splits`). Changes beyond 3x
+  either way are dropped as unexplained splits.
+- `gp`: gross profit for the latest fiscal year known at the filing (GrossProfit, or revenue
+  minus cost of revenue) divided by total assets at that fiscal year's end.
+- `ag`: minus (total assets at this filing's period end / total assets at the period end one
+  year earlier, first-filed value - 1).
+- Test: `mtc event-study`, liquid universe (`universe-liquid-w.csv.gz`), benchmark `ew`,
+  quintiles on trailing-365-day breakpoints, horizons 1/5/20/60, hold 60, default costs
+  (cs-neg half-spread + 5 bps impact). Read `long - benchmark (net)`.
+- **Pass:** long minus benchmark net Sharpe >= 0.5 and Newey-West t >= 2, positive in both
+  2013-2019 and 2020-2026, and still positive with `--entry-lag 1`.
+- **Kill:** anything else. No variants (other horizons, deciles, universes) are run unless the
+  pre-specified cell passes, and any that are run get counted.
+- For a passer: correlation of its daily calendar-time series with the PEAD book's, and the
+  Sharpe of the two combined at equal weight.
+
+**Known biases.** Survivorship as in PEAD: dead companies are missing, and they are more often
+heavy issuers, unprofitable and fast-growing, i.e. in the bottom quintiles. That flatters the
+equal-weight benchmark, which makes long minus benchmark conservative here.
+
+**Trials.** 3 (one per family).
