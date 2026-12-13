@@ -927,12 +927,14 @@ events a year, so the result will be noisy.
   2012-03-01 and within 365 days after its first 10-12B filing (so it started trading as a new
   company, not one that was already listed).
 - ts = the first bar's date 17:30 ET, so entry is the open of the second session. Value = 1.
-- Test: `mtc event-study --quantiles 1 --min-history 5`, liquid universe, benchmark `ew`,
-  horizons 20/60/120/250, hold 250. Same pass bar.
+- Test: `mtc event-study --quantiles 1 --min-history 5`, NO universe file (amended before any
+  data was downloaded: the liquid universe needs 20 sessions of history, so it would exclude
+  every spin-off at entry), benchmark `ew` over all price files, horizons 20/60/120/250, hold
+  250. Same pass bar.
 
 **Known biases (both).** Survivorship: today's tickers only. A spin-off or 13D target that later
 went bankrupt or was delisted is missing, which flatters both. Acquired targets are also missing,
 which hurts 13Ds (takeovers are a main payoff of activism). The liquid-universe filter needs 20
-days of history, so spin-offs enter the universe late; registered as is.
+days of history, which is why the spin-off test runs without it.
 
 **Trials.** 2 (one per family).
