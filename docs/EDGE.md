@@ -871,3 +871,68 @@ equal-weight benchmark, which makes long minus benchmark conservative here.
 
 Trials: 3. Signals stay in signals.db (`nsi`, `gp`, `ag`, model `edgar`).
 
+
+## Activist 13D filings and spin-offs   status: pre-registered 2026-12-13, not yet run
+
+Two event-driven ideas from the small-investor playbook. Both are long-only, a few dozen to a few
+hundred events a year, and too small or awkward for large funds. Each is one trial in a new
+family. Written before the data was downloaded.
+
+### 1. Initial Schedule 13D filings (`k13d`)
+
+**Claim.** Stocks bought at the first open after an initial Schedule 13D (an investor crossing 5%
+who reserves the right to influence the company) beat the equal-weight universe over the next 60
+trading days, net of costs.
+
+**Why, and who is on the other side.** An activist is a concentrated, informed buyer who has spent
+money studying the firm and then pushes for changes (buybacks, sales, board seats). Brav, Jiang,
+Partnoy and Thomas (2008) find about +7% abnormal return in the 40 days around hedge-fund 13Ds,
+mostly at the filing, with no reversal over the next year. The sellers are holders who don't read
+13Ds or don't expect the activist to succeed.
+
+**Expected size.** Our entry is the day AFTER the filing date (the index gives dates, not times),
+so most of the announcement jump is gone. We also take every initial 13D, not only hedge funds,
+which dilutes the signal with founders, strategic buyers and merger parties. Expect +0 to 2% over
+60 days. More than 4% most likely means a timing error.
+
+**Specification (fixed).**
+- Source: EDGAR full-index `master.idx`, 2012 Q1 to 2026 Q4, forms `SC 13D` and `SCHEDULE 13D`
+  (the form's name since December 2024). Amendments excluded.
+- Subject company = the index row whose CIK maps to a current ticker in our price data (the
+  filer row usually has no ticker). Filings where both rows map to tickers are dropped as
+  ambiguous. One event per subject per 365 days (the first).
+- ts = filing date 17:30 ET, so entry is the next session's open. Value = 1 for all events.
+- Test: `mtc event-study --quantiles 1`, liquid universe, benchmark `ew`, horizons 1/5/20/60,
+  hold 60, default costs. Pass as for the fundamental anomalies: long - benchmark net Sharpe
+  >= 0.5, NW t >= 2, positive in 2013-2019 and 2020-2026, still positive with `--entry-lag 1`.
+
+### 2. Spin-off children (`spin`)
+
+**Claim.** Newly spun-off companies bought at their second session's open and held 250 trading
+days beat the equal-weight universe net of costs.
+
+**Why, and who is on the other side.** Parent shareholders get shares they never chose; index
+funds and mandate-bound holders must sell, often in the first weeks, regardless of price.
+Cusatis, Miles and Woolridge (1993) found spin-offs outperformed for up to three years;
+McConnell, Sibley and Xu (2015) find the excess return for spin-offs persists in later data,
+concentrated in the first year. The sellers are forced or indifferent.
+
+**Expected size.** +3 to 8% over the first year in the old literature; expect less now. 30 to 60
+events a year, so the result will be noisy.
+
+**Specification (fixed).**
+- Source: EDGAR full-index, forms `10-12B` and `10-12B/A` (registration of a class of securities
+  on an exchange, the form spin-offs use). The registrant's CIK is the child.
+- A child counts if its CIK maps to a ticker with a price file whose first bar is after
+  2012-03-01 and within 365 days after its first 10-12B filing (so it started trading as a new
+  company, not one that was already listed).
+- ts = the first bar's date 17:30 ET, so entry is the open of the second session. Value = 1.
+- Test: `mtc event-study --quantiles 1 --min-history 5`, liquid universe, benchmark `ew`,
+  horizons 20/60/120/250, hold 250. Same pass bar.
+
+**Known biases (both).** Survivorship: today's tickers only. A spin-off or 13D target that later
+went bankrupt or was delisted is missing, which flatters both. Acquired targets are also missing,
+which hurts 13Ds (takeovers are a main payoff of activism). The liquid-universe filter needs 20
+days of history, so spin-offs enter the universe late; registered as is.
+
+**Trials.** 2 (one per family).
