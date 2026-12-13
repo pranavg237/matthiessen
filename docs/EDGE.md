@@ -872,7 +872,7 @@ equal-weight benchmark, which makes long minus benchmark conservative here.
 Trials: 3. Signals stay in signals.db (`nsi`, `gp`, `ag`, model `edgar`).
 
 
-## Activist 13D filings and spin-offs   status: pre-registered 2026-12-13, not yet run
+## Activist 13D filings and spin-offs   status: 13D dead; spin-offs pass on paper but untestable without delisted data (run 2026-12-13)
 
 Two event-driven ideas from the small-investor playbook. Both are long-only, a few dozen to a few
 hundred events a year, and too small or awkward for large funds. Each is one trial in a new
@@ -944,3 +944,39 @@ every price file) is broken: penny stocks and bad adjusted series give it absurd
 first run showed -144% "abnormal" over 250 days). That run is uninformative, not a fail. Rerun
 once with benchmark IWM (primary: spin-offs are mostly small and mid caps), SPY reported
 alongside, everything else unchanged. Spin-off trials: 2.
+
+**Results (2026-12-13).** Index rows: 38,924 initial 13Ds and 367 10-12B registrants, 2012-2026.
+
+*13D (`k13d`), run once as registered.* 5,443 events (one listed subject, first per year),
+1,991 in the liquid universe. Long - benchmark net **-5.1%/yr, Sharpe -0.52, t -1.96**
+(lag 1: -6.2%/yr, t -2.3). The stocks drift DOWN after the filing day: -2.0% abnormal by day
+60, hit rate 45%. **Dead.** Most initial 13Ds are not activist campaigns, and the jump the
+literature measures happens before a next-day entry can catch it. Filtering to known activist
+funds would be a new trial; with today's-tickers-only data it would also miss most targets,
+which get acquired.
+
+*Spin-offs (`spin`), trial 2 (IWM benchmark, see amendment).* 149 events, 141 measured,
+about 10 names held at a time.
+
+| benchmark | long - benchmark net | Sharpe | NW t | lag 1 |
+|---|---|---|---|---|
+| IWM (primary) | +15.6%/yr | 0.66 | 2.24 | +12.8%/yr, Sharpe 0.56 |
+| SPY | +12.6%/yr | 0.52 | 1.69 | +9.8%/yr, Sharpe 0.41 |
+
+It clears the registered bar, but the evidence is weak:
+- **One stock.** Per event, the 250-day return over IWM has mean +23.6% but median +5.5% and
+  a 54% hit rate. Sandisk (SNDK, 2025) alone is +1,588%. Without the top 5 events the mean is
+  +6.4%; without the top 10, +1.7%. 2025's +80% is mostly SNDK.
+- **Survivorship.** Of the 316 10-12B registrants without a ticker today, 126 filed 10-Qs or
+  10-Ks (became public) and are now gone: 113 later deregistered, 13 have no deregistration on
+  file. That is nearly as many as the 149 we measure. They include bankruptcies (Mallinckrodt,
+  FTD) and takeovers (Kraft Foods Group, ADT, Engility), so the direction of the bias is
+  unknown, and its size could be the whole result.
+- **Not all spin-offs.** 10-12B is also used by companies moving to a US exchange (XPEL is in
+  the sample).
+
+**Decision.** Not tradeable on this evidence. Spin-offs are the one idea in this round worth
+re-running, and only with prices for delisted companies (CRSP through WRDS, or Sharadar) and a
+clean spin-off list (e.g., parent 8-Ks announcing the distribution). Until then: logged, not
+promoted. Trials: 13D 1, spin-offs 2.
+
