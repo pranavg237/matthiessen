@@ -1,0 +1,26 @@
+# Member portal (app.matthtc.com)
+
+The members' area: log in, submit a strategy with a pre-registered test plan, follow its
+review, backtest and paper record, and see the firm's paper book.
+
+- **Front end (this folder):** static HTML/CSS/JS with no build step, no framework and no CDNs. It is a Vercel
+  project of its own (`matthtc-app`, scope `deo-favente-corp`) on `app.matthtc.com`.
+- **Back end:** runs on the firm's Mac mini. It implements [docs/API.md](docs/API.md) and is reachable at
+  `https://api.matthtc.com` (a Cloudflare Tunnel or Tailscale Funnel, so no open ports).
+  Vercel proxies `app.matthtc.com/api/*` to it (`vercel.json`), so the browser sees one origin:
+  first-party session cookie, no CORS.
+- **Demo:** `https://app.matthtc.com/?demo=1` runs against a fake backend in the browser, under a
+  "DEMO DATA" banner. Login `demo@example.edu` / `demo-password`, invite code `DEMO`.
+
+Run it locally with `python3 -m http.server -d portal 8000` and open `http://localhost:8000/?demo=1`.
+
+Deploy: `cd portal && vercel deploy --prod --yes --scope deo-favente-corp`. Like the main site,
+it doesn't deploy on git push.
+
+Security notes for the back end:
+- Session cookie `HttpOnly; Secure; SameSite=Strict`, plus the `X-MTC: 1` header check on writes.
+- Passwords hashed with argon2id or scrypt; rate-limit login and signup.
+- Never run member code from the portal. Submissions point to a commit, and backtests run only in
+  the cluster's sandboxed workers, after a founder moves the strategy to `backtest`.
+- The front end escapes everything it displays and sends a strict CSP (no inline scripts or
+  styles), but the back end should still store text as given and treat it as untrusted.
