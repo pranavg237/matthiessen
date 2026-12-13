@@ -147,16 +147,27 @@ const api = {
 
 let me = null;
 
+// Outside demo mode there is no login form here: the password page in front of the site
+// (middleware.js) records the member's email and vouches for it to the backend.
+let gateEmail = "", notLinkedMsg = "";
+
 function renderNav() {
-  if (!me) { $nav.innerHTML = `<a href="#/login">Log in</a><a href="#/signup">Sign up</a>`; return; }
+  if (!me) {
+    $nav.innerHTML = DEMO ? `<a href="#/login">Log in</a><a href="#/signup">Sign up</a>`
+      : (gateEmail ? `<span class="small who">${esc(gateEmail)}</span>` : "") + `<a href="/__gate/logout">Sign out</a>`;
+    return;
+  }
   $nav.innerHTML = `<a href="#/">Strategies</a><a href="#/new">Submit</a><a href="#/firm">Firm paper book</a>` +
     `<span class="small who">${esc(me.name)}${me.role === "founder" ? " (founder)" : ""}</span>` +
-    `<a href="#/logout">Log out</a>`;
+    (DEMO ? `<a href="#/logout">Log out</a>` : `<a href="/__gate/logout">Sign out</a>`);
 }
 
 async function loadMe() {
+  if (!DEMO && !gateEmail) {
+    try { gateEmail = (await (await fetch("/__gate/me", { credentials: "same-origin" })).json()).email || ""; } catch (e) { gateEmail = ""; }
+  }
   try { me = await api.get("/me"); }
-  catch (e) { me = null; if (e.status !== 401) throw e; }
+  catch (e) { me = null; if (e.status !== 401) throw e; notLinkedMsg = e.message; }
   renderNav();
 }
 
@@ -176,7 +187,16 @@ async function submitForm(form, fn) {
   finally { btn.disabled = false; }
 }
 
-function pageLogin() {
+// Real mode: signed in at the password page, but the backend didn't accept it.
+function pageNotLinked(msg) {
+  $app.innerHTML = `<div class="box narrow"><h1>Almost there</h1>
+    <p>You're signed in${gateEmail ? ` as <b>${esc(gateEmail)}</b>` : ""}, but the members' backend didn't accept it${msg ? `: ${esc(msg)}` : "."}</p>
+    <p class="small">The backend runs on the firm's Mac mini. If this keeps happening, tell a founder.
+    <a href="/__gate/logout">Sign out</a> to use a different email, or <a href="?demo=1">try the portal with demo data</a>.</p></div>`;
+}
+
+function pageLogin(msg) {
+  if (!DEMO) { pageNotLinked(msg); return; }
   $app.innerHTML = `<div class="box narrow"><h1>Log in</h1>
     <form id="f"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
     <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
@@ -347,8 +367,8 @@ async function route() {
   const h = location.hash || "#/";
   try {
     if (h === "#/logout") { await api.post("/auth/logout"); me = null; renderNav(); go("#/login"); return; }
-    if (me === null && !["#/login", "#/signup"].includes(h)) { await loadMe(); }
-    if (!me) { h === "#/signup" ? pageSignup() : pageLogin(); return; }
+    if (me === null && (!DEMO || !["#/login", "#/signup"].includes(h))) { await loadMe(); }
+    if (!me) { DEMO && h === "#/signup" ? pageSignup() : pageLogin(notLinkedMsg); return; }
     let m;
     if (h === "#/" || h === "#/login" || h === "#/signup") await pageList();
     else if (h === "#/new") pageNew();
@@ -357,7 +377,7 @@ async function route() {
     else if ((m = h.match(/^#\/s\/([^/]+)$/))) await pageStrategy(decodeURIComponent(m[1]));
     else $app.innerHTML = `<h1>Not found</h1><p><a href="#/">Back to your strategies</a>.</p>`;
   } catch (e) {
-    if (e.status === 401) { me = null; renderNav(); pageLogin(); return; }
+    if (e.status === 401) { me = null; renderNav(); pageLogin(e.message); return; }
     $app.innerHTML = `<div class="box"><p class="err">${esc(e.message)}</p>
       ${e.status === 0 || e.status >= 500 ? `<p class="small">The members' backend runs on the firm's Mac mini and may not be up yet.
       <a href="?demo=1">Try the portal with demo data</a>.</p>` : ""}</div>`;

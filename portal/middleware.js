@@ -9,11 +9,18 @@
 // password); it's only recorded, so founders can see who entered. Each successful entry is stored
 // as logins/<time>-<rand>.json and each failed one carries its email in its fails/ marker.
 //
+// That email is also the member's identity in the portal: there is no second login. The cookie
+// carries it, and every /api request is forwarded to the backend with three headers it checks:
+//   X-MTC-Gate-Email  the email, lowercased
+//   X-MTC-Gate-Time   unix seconds when Vercel sent it
+//   X-MTC-Gate-Sig    base64url HMAC-SHA256 of "<email>\n<time>" keyed with GATE_BACKEND_SECRET
+// Any copies of those headers sent by the browser are dropped first. See docs/API.md, "Sign-in".
+//
 // Secrets (Vercel env, never in git): GATE_PASSWORD_HASH (scrypt$N$r$p$salt$hash), GATE_SECRET
-// (cookie signing key), BLOB_READ_WRITE_TOKEN (added by the Blob store link).
+// (cookie signing key), GATE_BACKEND_SECRET (shared with the backend), BLOB_READ_WRITE_TOKEN (added by the Blob store link).
 import crypto from "node:crypto";
 import { put, list } from "@vercel/blob";
-import { ipAddress } from "@vercel/functions";
+import { ipAddress, next } from "@vercel/functions";
 
 export const config = { runtime: "nodejs", matcher: "/:path*" };
 
@@ -25,17 +32,34 @@ const COOKIE_DAYS = 30;
 const EMAIL_RE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const OPEN = new Set(["/app.css", "/favicon.png", "/favicon.ico", "/robots.txt"]);
 
-function sign(exp) {
-  return crypto.createHmac("sha256", process.env.GATE_SECRET).update(`gate:${exp}`).digest("base64url");
+function sign(exp, email) {
+  return crypto.createHmac("sha256", process.env.GATE_SECRET).update(`gate2:${exp}:${email}`).digest("base64url");
 }
 
-function hasValidCookie(req) {
-  const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)mtc_gate=(\d+)\.([A-Za-z0-9_-]+)/);
-  if (!m) return false;
-  const exp = Number(m[1]);
-  if (!(exp > Date.now())) return false;
-  const a = Buffer.from(sign(m[1])), b = Buffer.from(m[2]);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+// Returns the signed-in email, or null. Cookie: <expiry ms>.<email base64url>.<signature>
+function cookieEmail(req) {
+  const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)mtc_gate=(\d+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)/);
+  if (!m || !(Number(m[1]) > Date.now())) return null;
+  const email = Buffer.from(m[2], "base64url").toString("utf8");
+  const a = Buffer.from(sign(m[1], email)), b = Buffer.from(m[3]);
+  return a.length === b.length && crypto.timingSafeEqual(a, b) && EMAIL_RE.test(email) ? email : null;
+}
+
+function json(obj, status = 200, extra = {}) {
+  return new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...extra } });
+}
+
+// Forward an /api request with the signed identity headers, and without our own cookie.
+function forwardApi(req, email) {
+  const h = new Headers(req.headers);
+  for (const k of ["x-mtc-gate-email", "x-mtc-gate-time", "x-mtc-gate-sig"]) h.delete(k);
+  const rest = (h.get("cookie") || "").split(/;\s*/).filter(c => c && !c.startsWith(`${COOKIE}=`)).join("; ");
+  rest ? h.set("cookie", rest) : h.delete("cookie");
+  const t = String(Math.floor(Date.now() / 1000));
+  h.set("x-mtc-gate-email", email);
+  h.set("x-mtc-gate-time", t);
+  h.set("x-mtc-gate-sig", crypto.createHmac("sha256", process.env.GATE_BACKEND_SECRET).update(`${email}\n${t}`).digest("base64url"));
+  return next({ request: { headers: h } });
 }
 
 function checkPassword(pw) {
@@ -98,7 +122,19 @@ function lockedMessage(times, perIp) {
 export default async function middleware(req) {
   const url = new URL(req.url);
   if (OPEN.has(url.pathname)) return;                       // the gate page's own assets
-  if (hasValidCookie(req)) return;                          // continue to the site
+  const who = cookieEmail(req);
+  if (url.pathname === "/__gate/logout") {
+    return new Response(null, { status: 303, headers: { "Location": "/", "Cache-Control": "no-store",
+      "Set-Cookie": `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` } });
+  }
+  if (who) {
+    if (url.pathname === "/__gate/me") return json({ email: who });
+    if (url.pathname.startsWith("/api/")) {
+      if (!process.env.GATE_BACKEND_SECRET) return json({ error: "Portal sign-in isn't configured." }, 503);
+      return forwardApi(req, who);
+    }
+    return;                                                 // continue to the site
+  }
 
   if (url.pathname !== "/__gate" || req.method !== "POST") {
     if (url.pathname.startsWith("/api/")) {
@@ -127,9 +163,10 @@ export default async function middleware(req) {
       await put(`logins/${id}.json`, record, { access: "private", addRandomSuffix: false, contentType: "application/json" });
       console.log("gate login", email);
       const exp = String(Date.now() + COOKIE_DAYS * 86400 * 1000);
+      const value = `${exp}.${Buffer.from(email).toString("base64url")}.${sign(exp, email)}`;
       return new Response(null, { status: 303, headers: {
         "Location": "/", "Cache-Control": "no-store",
-        "Set-Cookie": `${COOKIE}=${exp}.${sign(exp)}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`,
+        "Set-Cookie": `${COOKIE}=${value}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`,
       } });
     }
     await put(`fails/${key}/${id}.json`, record, {

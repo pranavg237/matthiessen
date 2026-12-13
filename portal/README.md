@@ -6,7 +6,8 @@ review, backtest and paper record, and see the firm's paper book.
 - **Front end (this folder):** static HTML/CSS/JS with no build step, no framework and no CDNs. It is a Vercel
   project of its own (`matthtc-app`, scope `deo-favente-corp`) on `app.matthtc.com`.
 - **Back end:** runs on the firm's Mac mini. It implements [docs/API.md](docs/API.md) and is reachable at
-  `https://mtc-api.andrew.id` (through a tunnel, so no open ports).
+  `https://mtc-api.andrew.id` (through a tunnel, so no open ports). It trusts the email from the
+  password page through signed headers: see "Sign-in" in docs/API.md.
   Vercel proxies `app.matthtc.com/api/*` to it (`vercel.json`), so the browser sees one origin:
   first-party session cookie, no CORS.
 - **Demo:** `https://app.matthtc.com/?demo=1` runs against a fake backend in the browser, under a

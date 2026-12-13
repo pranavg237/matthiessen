@@ -31,7 +31,49 @@ first-party.
 - **Quotas:** every user has daily limits on compute, AI tokens and storage. A request that
   would go over is refused with `429` and a message saying which limit and when it resets.
 
-## Auth
+## Sign-in: the portal vouches for the email (the main way in)
+
+The portal no longer shows its own login form. Members get past the password page at
+app.matthtc.com by typing their email and the firm's shared portal password; after that, every
+`/api/*` request Vercel forwards to you carries three headers:
+
+| Header | Value |
+|---|---|
+| `X-MTC-Gate-Email` | the member's email, lowercased |
+| `X-MTC-Gate-Time` | unix seconds when Vercel sent the request |
+| `X-MTC-Gate-Sig` | base64url (no `=` padding) of HMAC-SHA256 over `"<email>\n<time>"`, keyed with `GATE_BACKEND_SECRET` |
+
+Zach sends you `GATE_BACKEND_SECRET` privately. Put it in the backend's env, never in git.
+
+On every request:
+1. If all three headers are present, recompute the signature and compare in constant time
+   (`hmac.compare_digest`). Reject with 401 if it doesn't match or if `|now - time| > 300`.
+2. If it matches, the caller is that email. If there's no user with that email yet, create one
+   (`role: "member"`, `name` = the part before `@`). Record an audit entry the first time.
+3. If the headers are missing, fall back to the `mtc_session` cookie (the auth below), which
+   founders can still use for scripts. If neither works, answer 401 with a human `error`
+   message: the portal shows it.
+
+```python
+import hmac, hashlib, base64, time
+def gate_email(h, secret: bytes):
+    email, t, sig = h.get("x-mtc-gate-email"), h.get("x-mtc-gate-time"), h.get("x-mtc-gate-sig")
+    if not (email and t and sig) or not t.isdigit() or abs(time.time() - int(t)) > 300:
+        return None
+    want = base64.urlsafe_b64encode(hmac.new(secret, f"{email}\n{t}".encode(), hashlib.sha256).digest()).rstrip(b"=").decode()
+    return email if hmac.compare_digest(want, sig) else None
+```
+
+**Who is a founder?** The email isn't verified: anyone with the shared password can type any
+address. Everyone who signs in this way is a `member` by default. Only promote an email to
+`founder` by hand in the database, and remember that whoever knows the shared password could
+type a founder's email. Until Zach decides otherwise, keep founder-only actions (reviews, admin,
+pause) to the few founder emails, and log every one of them to the audit log with the time and
+the request's `X-Forwarded-For`.
+
+The portal checks `GET /api/me` first; when it answers 200 the member is in.
+
+## Auth (password accounts, now the fallback)
 
 ### `POST /api/auth/signup`
 ```json
