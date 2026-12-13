@@ -791,7 +791,7 @@ Cohen, Malloy and Nguyen find that firms whose 10-K barely changes from last yea
 - **Quintiles** are not monotone, and similarity barely varies (quintile means 0.994–0.999).
 - **Verdict:** no edge in 2013–26 10-Ks; shelved. Full numbers: docs/EDGAR.md, "10-K text change". The signals stay in signals.db (`lazy_sim*`) in case they are useful as a filter later.
 
-## Fundamental anomalies for a small book: buybacks, profitability, asset growth   status: pre-registered 2026-12-13, not yet run
+## Fundamental anomalies for a small book: buybacks, profitability, asset growth   status: dead (pre-registered and run once 2026-12-13)
 
 Three slow, long-only signals from XBRL that suit our size: they trade a few times a year per
 name, work in small and mid caps where big funds can't fit, and need no shorting. None has been
@@ -847,3 +847,27 @@ heavy issuers, unprofitable and fast-growing, i.e. in the bottom quintiles. That
 equal-weight benchmark, which makes long minus benchmark conservative here.
 
 **Trials.** 3 (one per family).
+
+**Result (run once as registered, 2026-12-13).** Signals from `mtc/edgar/fundamentals.py`
+(`python3 -m mtc.edgar.fundamentals`): 111,292 `nsi`, 72,916 `gp` and 139,180 `ag` events from
+4,782 companies (843 had no cached companyfacts). Liquid universe, equal-weight benchmark, hold
+60, default costs. Full output: `mtc event-study --kind <k> ... --entry-lag 0|1`.
+
+| signal | events measured | top - bottom, 60d | long - benchmark net | Sharpe | NW t | lag 1 Sharpe | verdict |
+|---|---|---|---|---|---|---|---|
+| `nsi` buybacks | 72,611 | +0.66% | +2.6%/yr | 0.42 | 1.6 | 0.42 | fails (t < 2) |
+| `gp` gross profitability | 46,831 | +0.73% | +0.6%/yr | 0.08 | 0.3 | 0.01 | fails |
+| `ag` asset growth | 85,912 | +0.76% | +1.4%/yr | 0.26 | 1.0 | 0.21 | fails |
+
+- All three spreads have the published sign and are monotone or nearly so at 60 days, but the
+  long side alone does not beat the equal-weight universe by enough to tell from noise.
+- `nsi` is the closest: +2.6%/yr, positive in 10 of 15 years, but it lost 11% in 2020 and 6% in
+  2025. Firms buying back stock are, unsurprisingly, the ones that keep paying, so it also
+  carries a value tilt that had bad years.
+- `gp` swings between -17% and +17% a year with no trend; whatever the profitability premium
+  was, it is not in liquid US small and mid caps in 2012-2026 net of costs.
+- Not run, as registered: deciles, other horizons, other universes, and combining any of these
+  with PEAD. If someone wants `nsi` as a PEAD filter, that is a new trial and a new entry.
+
+Trials: 3. Signals stay in signals.db (`nsi`, `gp`, `ag`, model `edgar`).
+
