@@ -980,3 +980,42 @@ re-running, and only with prices for delisted companies (CRSP through WRDS, or S
 clean spin-off list (e.g., parent 8-Ks announcing the distribution). Until then: logged, not
 promoted. Trials: 13D 1, spin-offs 2.
 
+
+## Closed-end fund discount mean reversion (`cefz`)   status: pre-registered 2026-12-13, not yet run
+
+Daily version of "CEF NAV arbitrage" sized for us. The intraday version (trading retail-driven
+premium spikes against a real-time NAV) is not attempted: ETF dislocations are captured by
+market makers who are also the authorized participants, faster than an Alpaca API client, and
+most CEFs hold bonds whose NAV can't be computed intraday from quarterly holdings. One trial,
+new family. Written before any NAV data was downloaded.
+
+**Claim.** CEFs whose discount to NAV is unusually wide relative to their own past year
+outperform the equal-weight average of all CEFs over the next 20 trading days, net of costs.
+
+**Why, and who is on the other side.** CEF shares can't be created or redeemed, so the price
+can drift from NAV with retail flows: tax-loss selling, distribution cuts, panic. Liquidity
+providers are thin and arbitrage is impossible, but the discount tends to revert toward its own
+average (Pontiff 1995; Lee, Shleifer and Thaler 1991 on discounts and sentiment). The sellers are
+retail holders reacting to price moves and distribution news. It is capacity-limited, which is
+why it may survive and why big funds ignore it.
+
+**Expected size.** 2 to 5%/yr relative to the CEF average before costs; CEF spreads are wide, so
+net may be near zero. Above 10%/yr net most likely means a data error (bad NAV prints).
+
+**Specification (fixed).**
+- Funds: NYSE/Nasdaq listings today (SEC exchange file) whose name suggests a fund, kept if
+  Yahoo has a daily NAV series `X<ticker>X`. Prices and NAVs from Yahoo, 2012 onward. Survivorship:
+  merged and liquidated CEFs are missing.
+- Discount d = close / NAV - 1 on the same date. A day is used only if both exist. NAV prints
+  that move more than 25% in a day are treated as bad and dropped.
+- z = (d - mean of d over the previous 252 days) / std over the same window (at least 200
+  days). Signal = -z (widest relative discount = highest), recorded every Friday, ts 18:00 ET
+  (NAV is published after the close), so entry is the next session's open.
+- Universe (decided with data through the day before): close >= $5 and 20-day median dollar
+  volume >= $200,000.
+- Test: `mtc event-study`, quintiles, benchmark `ew` (equal-weight of the CEF universe), horizons
+  1/5/20, hold 20, flat 25 bps one-way cost (`--no-spread --cost-bps 25`).
+- **Pass:** long - benchmark net Sharpe >= 0.5, NW t >= 2, positive in 2013-2019 and 2020-2026,
+  still positive with `--entry-lag 1`.
+
+**Trials.** 1.
