@@ -981,7 +981,7 @@ clean spin-off list (e.g., parent 8-Ks announcing the distribution). Until then:
 promoted. Trials: 13D 1, spin-offs 2.
 
 
-## Closed-end fund discount mean reversion (`cefz`)   status: pre-registered 2026-12-13, not yet run
+## Closed-end fund discount mean reversion (`cefz`)   status: fails long-only (run once 2026-12-13); effect real in long-short
 
 Daily version of "CEF NAV arbitrage" sized for us. The intraday version (trading retail-driven
 premium spikes against a real-time NAV) is not attempted: ETF dislocations are captured by
@@ -1019,3 +1019,25 @@ net may be near zero. Above 10%/yr net most likely means a data error (bad NAV p
   still positive with `--entry-lag 1`.
 
 **Trials.** 1.
+
+**Result (run once as registered, 2026-12-13).** 279 funds with a Yahoo NAV series (of 698
+name matches), 191,010 weekly signals, 168,831 measured; 6,426 NAV prints dropped as bad.
+Discounts from unadjusted closes and NAVs; returns from dividend-adjusted prices.
+
+| | ann ret | Sharpe | NW t |
+|---|---|---|---|
+| **long - benchmark net (registered)** | **+0.4%/yr** | **0.13** | **0.5** |
+| same, `--entry-lag 1` | 0.0%/yr | 0.00 | 0.0 |
+| long - short gross | +9.0%/yr | 1.55 | 5.8 |
+| long - short net (25 bps/side) | +4.1%/yr | 0.71 | 2.7 |
+
+**Fails** the registered long-only test. The reversion is real: quintiles are monotone at every
+horizon and long-short is positive in 12 of 15 full years. But most of it is in the SHORT leg.
+Funds whose discount narrowed unusually (a price run-up above NAV, often retail buying) lose
+0.5% against the CEF average over 20 days, while wide-discount funds gain only 0.2%. The long
+side's gross edge (about 2.9%/yr) is roughly what 5x-a-year turnover at 25 bps a side costs.
+
+What it would take, each a new trial, not run: (1) shorting rich CEFs, which needs borrow that
+Alpaca often won't have for small CEFs, and the firm's books are long-only; (2) a long-only
+version with much lower costs (limit orders, longer holds, a turnover buffer). Trials: 1.
+
