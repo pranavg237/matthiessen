@@ -8,6 +8,8 @@
 set -uo pipefail
 ROOT=${MTC_ROOT:-/opt/mtc}
 set -a; [ -f "$ROOT/env" ] && source "$ROOT/env"; set +a
+source "$(dirname "$0")/et-gate.sh"
+et_gate "${MTC_PEAD_PAPER_AT:-1715}" pead-paper   # 5:15 pm New York time, weekdays
 cd "$ROOT/engine"
 MTC=".venv/bin/mtc"
 BARS="${MTC_PAPER_BARS:-data/bars-daily}"

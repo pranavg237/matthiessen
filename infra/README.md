@@ -62,6 +62,14 @@ MTC_ALLOW_LIVE=0            # set to 1 only once a live adapter passed BROKERS.m
 # broker keys, e.g. MYVENUE_KEY=...
 ```
 
+**Trading runs on New York time.** The engine sets its own clock to America/New_York (`mtc` does
+this at startup; `MTC_TZ` overrides), so ledger stamps, report dates and "today" match the market's
+bars and fills whatever timezone the Mac is set to. The daily jobs are timed in New York time too:
+launchd starts each one every 15 minutes, and `infra/et-gate.sh` lets it through once per weekday,
+at the first check after its time: `run-daily.sh` at 4:30 pm ET (`MTC_DAILY_AT=1630`) and
+`pead-paper-daily.sh` at 5:15 pm ET (`MTC_PEAD_PAPER_AT=1715`). If the Mac was asleep, the job runs
+when it wakes that evening. Stamps in `engine/state/.ran-<job>-<date>` record that a job started.
+
 The daily job (`run-daily.sh`) is scheduled with launchd:
 
 ```sh

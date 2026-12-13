@@ -6,14 +6,9 @@
   <key>Label</key><string>com.matthiessen.daily</string>
   <key>ProgramArguments</key>
   <array><string>/bin/bash</string><string>/opt/mtc/infra/run-daily.sh</string></array>
-  <key>StartCalendarInterval</key>
-  <array>
-    <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>16</integer><key>Minute</key><integer>30</integer></dict>
-    <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>16</integer><key>Minute</key><integer>30</integer></dict>
-    <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>16</integer><key>Minute</key><integer>30</integer></dict>
-    <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>16</integer><key>Minute</key><integer>30</integer></dict>
-    <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>16</integer><key>Minute</key><integer>30</integer></dict>
-  </array>
+  <!-- Checked every 15 minutes; the script itself runs once a weekday after its New York time (infra/et-gate.sh). -->
+  <key>StartInterval</key>
+  <integer>900</integer>
   <key>StandardOutPath</key><string>/opt/mtc/engine/state/daily.log</string>
   <key>StandardErrorPath</key><string>/opt/mtc/engine/state/daily.log</string>
 </dict>

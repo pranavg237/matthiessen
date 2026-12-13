@@ -3,6 +3,8 @@
 set -euo pipefail
 ROOT=/opt/mtc
 set -a; source "$ROOT/env"; set +a
+source "$(dirname "$0")/et-gate.sh"
+et_gate "${MTC_DAILY_AT:-1630}" daily        # 4:30 pm New York time, weekdays
 cd "$ROOT/engine"
 MTC=".venv/bin/mtc"
 CONFIG="${MTC_CONFIG:-$ROOT/engine/config/allocations.toml}"

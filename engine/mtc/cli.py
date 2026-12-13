@@ -15,6 +15,7 @@ import argparse
 import importlib
 import os
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -162,7 +163,17 @@ def cmd_unkill(a):
     print("kill switch off for " + ("everything" if a.name is None else a.name))
 
 
+def use_market_time() -> None:
+    """Run the process on New York time. The engine's clock is US/Eastern (bars, signals and fills all
+    use it), so this makes ledger stamps, report dates and "today" agree with it whatever timezone the
+    machine is set to. MTC_TZ overrides (for tests or another market)."""
+    os.environ["TZ"] = os.environ.get("MTC_TZ", "America/New_York")
+    if hasattr(time, "tzset"):
+        time.tzset()
+
+
 def main(argv=None):
+    use_market_time()
     p = argparse.ArgumentParser(prog="mtc", description="Matthiessen trading engine")
     p.add_argument("--config", default=str(ROOT / "config" / "allocations.toml"))
     p.add_argument("--state", default=str(ROOT / "state"))
