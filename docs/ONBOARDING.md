@@ -15,6 +15,10 @@ You also get:
 - a login on the research Mac minis (over Tailscale; a founder will send the invite)
 - a personal key for the local AI models (`MTC_LLM_URL`, `MTC_LLM_KEY`, see `mtc/llm.py`)
 
+Using Claude Code? Copy [`templates/CLAUDE.md`](../templates/CLAUDE.md) to the root of your
+strategy repo. It gives Claude the firm's process and safety rules (no orders, no secrets, no
+invented results, pre-register before testing).
+
 ## 2. Write a strategy
 
 A strategy is one class. It sees each new bar and returns the positions it wants.
