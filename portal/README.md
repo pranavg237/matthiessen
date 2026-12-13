@@ -12,6 +12,14 @@ review, backtest and paper record, and see the firm's paper book.
 - **Demo:** `https://app.matthtc.com/?demo=1` runs against a fake backend in the browser, under a
   "DEMO DATA" banner. Login `demo@example.edu` / `demo-password`, invite code `DEMO`.
 
+**Password gate:** `middleware.js` puts the whole site, including `/api/*`, behind one portal
+password. It allows 5 wrong tries per visitor IP and 50 in total, in a rolling 7 days, and a
+correct password gives a signed 30-day cookie. The password's scrypt hash and the cookie key
+live only in Vercel env vars (`GATE_PASSWORD_HASH`, `GATE_SECRET`). Failed tries are stored in
+the private Blob store `matthtc-gate` under `fails/`; delete them there to lift a lockout. To
+change the password, replace `GATE_PASSWORD_HASH` (format `scrypt$N$r$p$salt_b64$hash_b64`) and
+redeploy.
+
 Run it locally with `python3 -m http.server -d portal 8000` and open `http://localhost:8000/?demo=1`.
 
 Deploy: `cd portal && vercel deploy --prod --yes --scope deo-favente-corp`. Like the main site,

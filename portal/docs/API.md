@@ -26,6 +26,10 @@ first-party.
 - **Roles:** `member` or `founder`. Founders can see and review every strategy.
 - **Rate limits:** login and signup at 10 a minute per IP and per email. Answer `429` with an
   `error` message when the limit is hit.
+- **Lists:** endpoints that can return many items take `?limit=` (default 50, at most 100)
+  and `?cursor=`, and return `next_cursor` (`null` on the last page).
+- **Quotas:** every user has daily limits on compute, AI tokens and storage. A request that
+  would go over is refused with `429` and a message saying which limit and when it resets.
 
 ## Auth
 
@@ -53,7 +57,10 @@ whichever one was wrong.
 ### `GET /api/me`
 ```json
 {"id": "u_123", "name": "Ada Lovelace", "email": "ada@illinois.edu", "role": "member",
- "school": "UIUC", "joined": "2026-12-12T18:00:00"}
+ "school": "UIUC", "joined": "2026-12-12T18:00:00",
+ "quotas": {"cpu_hours_day": 20, "cpu_hours_used": 3.2, "concurrent_jobs": 2,
+            "ai_tokens_day": 2000000, "ai_tokens_used": 41000,
+            "storage_mb": 1024, "storage_used_mb": 12.5, "resets_at": "2026-12-13T00:00:00"}}
 ```
 
 ## Strategies
@@ -152,6 +159,166 @@ The paper record. It uses the same fields as `engine/reports/pead-paper/<name>/d
 ### `GET /api/firm/paper`
 The firm book's paper record (`pead-v1`), in the same shape as above. Members see it as the
 example of what a passing strategy's paper run looks like.
+
+## Jobs: running code on the firm's machines
+
+A job is one piece of work on the cluster: a backtest, an event study, a parameter sweep or a
+paper replay. The backend queues it, runs it in a sandbox on a research machine and keeps the
+result. The browser never runs anything, and never talks to the cluster directly.
+
+**Who can start what:**
+- Jobs that use only firm code (`event_study` on a firm signal, `firm_backtest` of a firm
+  strategy) can be started by any member, within their quota.
+- Jobs that run a member's code (`backtest`, `sweep` or `paper_replay` of a strategy) can be
+  started only when that strategy's status is `backtest`, `paper` or `live`. Reaching those
+  statuses means a founder has reviewed the code at that exact commit. A job always runs the
+  strategy's stored commit, never a newer one.
+- Founders can start anything.
+
+### Job object
+```json
+{
+  "id": "j_901", "type": "backtest", "status": "running",
+  "owner": {"id": "u_123", "name": "Ada Lovelace"},
+  "strategy_id": "s_42", "commit": "40-hex-sha", "data_version": "sha256:...",
+  "params": {"start": "2014-01-01", "end": "2026-12-10"},
+  "created": "...", "started": "...", "finished": null,
+  "limits": {"cpus": 4, "memory_gb": 8, "timeout_s": 3600, "disk_mb": 2048},
+  "usage": {"cpu_seconds": 812.4, "max_memory_mb": 2310, "wall_seconds": 240},
+  "machine": "research-2",
+  "error": null,
+  "summary": null
+}
+```
+- **`status`** is one of `queued`, `preparing`, `running`, `succeeded`, `failed`, `cancelled`,
+  `timed_out` or `rejected`. `rejected` means the job failed a check before it ran, such as
+  the commit not matching or a quota.
+- **`summary`** is set once the job succeeds. For a backtest it is a Backtest object (see above).
+- **`error`** is a message for people. Stack traces go in the log, not here.
+
+### `POST /api/jobs`
+```json
+{"type": "backtest | sweep | paper_replay | event_study | firm_backtest",
+ "strategy_id": "s_42",
+ "params": {"start": "2014-01-01", "end": "2026-12-10"}}
+```
+- **`params` per type:**
+  - `backtest`: `start`, `end`.
+  - `sweep`: `grid`, which maps a parameter name to a list of at most 10 values, with at most 200 combinations in all.
+  - `paper_replay`: `start`.
+  - `event_study`: `kind`, `universe`, `horizons`, `quantiles`.
+  - `firm_backtest`: `strategy`, which names one of the firm configs.
+- **Response:** `202` with the Job.
+- **Validation:** check params against a schema and reject unknown keys. Members get at most
+  `concurrent_jobs` jobs queued or running at once.
+
+### `GET /api/jobs`
+Your jobs, or every job for founders, newest first. The response is `{"jobs": [...], "next_cursor": ...}`.
+Filters: `?strategy_id=`, `?status=`.
+
+### `GET /api/jobs/{id}`
+The Job. Returns `404` unless it's yours, or you are a founder.
+
+### `GET /api/jobs/{id}/log?offset=0`
+Returns `{"text": "...", "next_offset": 18234, "done": false}`.
+- The front end polls every 2 seconds while `done` is false.
+- Keep at most 1 MB of log per job; anything over that is dropped from the middle.
+- Strip ANSI escape codes. The front end shows the text as plain text.
+
+### `POST /api/jobs/{id}/cancel`
+`202`. The sandbox is stopped and the status becomes `cancelled`.
+
+### `GET /api/jobs/{id}/artifacts`
+Returns `{"artifacts": [{"name": "report.json", "bytes": 48213, "sha256": "...", "content_type": "application/json"}]}`.
+Only these file types are kept: `.json`, `.csv`, `.txt`, `.md` and `.png`. Each file is at most 50 MB, and a
+job's files total at most 200 MB.
+
+### `GET /api/jobs/{id}/artifacts/{name}`
+The file, sent with `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` and
+`Content-Security-Policy: sandbox`. `name` must be one of the listed names exactly. Don't treat
+it as a path.
+
+## Data
+
+### `GET /api/datasets`
+Firm datasets (metadata only), plus your own uploads:
+```json
+{"datasets": [
+  {"id": "firm:prices-daily", "owner": "firm", "title": "US daily bars", "rows": 8681601,
+   "start": "2012-01-03", "end": "2026-12-10", "version": "sha256:...", "downloadable": false,
+   "notes": "Research only; licensing does not allow redistribution."},
+  {"id": "d_7", "owner": {"id": "u_123", "name": "Ada Lovelace"}, "title": "My factor file",
+   "bytes": 1048576, "status": "ready", "columns": ["date", "symbol", "value"], "downloadable": true}
+]}
+```
+Firm data is usable in jobs but can't be downloaded: vendor terms don't allow redistributing
+price data.
+
+### `POST /api/datasets`
+`multipart/form-data` with a `title` field and a `file` field. The file is CSV or Parquet, at most 50 MB, and must
+fit within the user's storage quota.
+- The response is `201` with status `validating`. The status becomes `ready` or `rejected` (with a reason) after the
+  file is parsed **inside the sandbox**, since parsing an untrusted file is itself a risk.
+- The upload is stored under a random id. Never use the uploaded filename as a path.
+
+### `GET /api/datasets/{id}/download`
+Your own uploads only (`403` for firm data). Sent as an attachment, like artifacts.
+
+### `DELETE /api/datasets/{id}`
+Your own uploads only. `204`.
+
+## AI (the firm's local models)
+
+The backend sits in front of the LiteLLM router (docs/LOCAL-AI.md in the engine repo). The
+browser never reaches the router or a model server.
+
+### `GET /api/ai/models`
+```json
+{"models": [{"alias": "fast", "description": "small and quick", "context_tokens": 32768, "available": true},
+            {"alias": "big", "description": "slow, best answers", "context_tokens": 32768, "available": false}]}
+```
+
+### `POST /api/ai/chat`
+```json
+{"model": "default", "messages": [{"role": "system", "content": "..."}, {"role": "user", "content": "..."}],
+ "temperature": 0.2, "max_tokens": 1024, "stream": false}
+```
+- **Without streaming:** `200` with `{"model": "default", "content": "...", "usage": {"prompt_tokens": 812, "completion_tokens": 240}}`.
+- **With `stream: true`:** `text/event-stream`. Events look like `data: {"delta": "..."}`, followed by a final
+  `data: {"done": true, "usage": {...}}`.
+- **Limits:**
+  - `model` must be one of the listed aliases;
+  - `max_tokens` is at most 4096;
+  - the prompt is at most 64k characters;
+  - a request times out after 120 s;
+  - tokens count against the user's quota.
+- **No tools or function calling,** and nothing in a reply is ever run.
+
+### `GET /api/ai/usage`
+`{"tokens_today": 41000, "requests_today": 37, "limit": 2000000, "resets_at": "..."}`
+
+## Cluster status
+
+### `GET /api/cluster`
+For the compute page. It lists machine names and capacity; never include IP addresses, usernames or paths.
+```json
+{"machines": [{"name": "research-1", "kind": "mac-mini", "online": true, "cpu_cores": 10,
+               "memory_gb": 64, "memory_used_gb": 41.2, "jobs_running": 2, "models": ["default", "fast"]}],
+ "queue": {"queued": 3, "running": 4}, "paused": {"jobs": false, "ai": false}}
+```
+
+## Admin (founders)
+
+- **`POST /api/admin/invites`** with `{"count": 5, "note": "spring recruits"}` returns
+  `{"codes": ["ABCD-1234", ...]}`. Codes are random, single-use and expire after 30 days.
+- **`GET /api/admin/invites`** lists unused and used codes, with who used each one.
+- **`GET /api/admin/users`** returns `{"users": [...]}` with their quotas and usage.
+- **`POST /api/admin/users/{id}`** takes `{"disabled": true}`, `{"role": "founder"}` or
+  `{"quotas": {...}}`. Disabling a user ends their sessions and cancels their jobs.
+- **`POST /api/admin/pause`** takes `{"jobs": true, "ai": false}`. It stops new jobs and/or AI
+  requests firm-wide. Running jobs finish unless `{"cancel_running": true}` is also sent.
+- **`GET /api/admin/audit`** lists every founder action, login, job start and failed
+  authorization, newest first and paginated.
 
 ## Health
 

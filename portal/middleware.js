@@ -1,0 +1,129 @@
+// Password gate for app.matthtc.com: every request needs a signed gate cookie, which you get by
+// entering the portal password. Wrong passwords are limited to FAILS_PER_IP per visitor IP in a
+// rolling 7 days, and GLOBAL_FAILS across everyone (so rotating IPs can't brute-force it).
+// Failed tries are stored as empty markers in the private Blob store "matthtc-gate", keyed by a
+// salted hash of the IP: no raw IPs are kept. Founders reset a lockout by deleting the markers
+// (`vercel blob list` / `vercel blob del` with prefix fails/).
+//
+// Secrets (Vercel env, never in git): GATE_PASSWORD_HASH (scrypt$N$r$p$salt$hash), GATE_SECRET
+// (cookie signing key), BLOB_READ_WRITE_TOKEN (added by the Blob store link).
+import crypto from "node:crypto";
+import { put, list } from "@vercel/blob";
+import { ipAddress } from "@vercel/functions";
+
+export const config = { runtime: "nodejs", matcher: "/:path*" };
+
+const FAILS_PER_IP = 5;
+const GLOBAL_FAILS = 50;
+const WINDOW_MS = 7 * 24 * 3600 * 1000;
+const COOKIE = "mtc_gate";
+const COOKIE_DAYS = 30;
+const OPEN = new Set(["/app.css", "/favicon.png", "/favicon.ico", "/robots.txt"]);
+
+function sign(exp) {
+  return crypto.createHmac("sha256", process.env.GATE_SECRET).update(`gate:${exp}`).digest("base64url");
+}
+
+function hasValidCookie(req) {
+  const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)mtc_gate=(\d+)\.([A-Za-z0-9_-]+)/);
+  if (!m) return false;
+  const exp = Number(m[1]);
+  if (!(exp > Date.now())) return false;
+  const a = Buffer.from(sign(m[1])), b = Buffer.from(m[2]);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function checkPassword(pw) {
+  const [alg, N, r, p, salt, hash] = String(process.env.GATE_PASSWORD_HASH || "").split("$");
+  if (alg !== "scrypt" || !hash) return false;                  // misconfigured: fail closed
+  const want = Buffer.from(hash, "base64");
+  const got = crypto.scryptSync(String(pw).normalize("NFC"), Buffer.from(salt, "base64"), want.length,
+                                { N: Number(N), r: Number(r), p: Number(p), maxmem: 64 * 1024 * 1024 });
+  return crypto.timingSafeEqual(got, want);
+}
+
+function ipKey(req) {
+  const ip = ipAddress(req) || req.headers.get("x-real-ip") || "unknown";
+  return crypto.createHmac("sha256", process.env.GATE_SECRET).update(`ip:${ip}`).digest("hex").slice(0, 32);
+}
+
+async function recentFails(prefix) {
+  const since = Date.now() - WINDOW_MS;
+  const times = [];
+  let cursor;
+  do {
+    const r = await list({ prefix, cursor, limit: 1000 });
+    for (const b of r.blobs) {
+      const t = new Date(b.uploadedAt).getTime();
+      if (t >= since) times.push(t);
+    }
+    cursor = r.hasMore ? r.cursor : undefined;
+  } while (cursor && times.length <= GLOBAL_FAILS);
+  return times.sort((x, y) => x - y);
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function page(message, status = 200, locked = false) {
+  const body = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Members | Matthiessen Trading Company</title><link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/app.css"></head>
+<body><table class="top" width="100%"><tr><td><a href="https://matthtc.com/" class="brand"><img src="/favicon.png" width="28" height="28" alt=""> Matthiessen Trading Company</a> <span class="small">members</span></td></tr></table><hr>
+<div class="box narrow"><h1>Members only</h1>
+${message ? `<p class="${locked ? "err" : "err"}">${esc(message)}</p>` : `<p>Enter the portal password to continue.</p>`}
+${locked ? "" : `<form method="post" action="/__gate"><label for="pw">Password</label>
+<input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
+<button type="submit">Enter</button></form>
+<p class="small">You get ${FAILS_PER_IP} wrong tries a week.</p>`}</div>
+<hr><p class="small"><a href="https://matthtc.com/">matthtc.com</a></p></body></html>`;
+  return new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+function lockedMessage(times, perIp) {
+  const until = new Date(times[0] + WINDOW_MS);
+  const when = until.toUTCString().replace(" GMT", " UTC");
+  return perIp ? `Too many wrong tries from your network. Try again after ${when}.`
+               : `The portal is locked after too many wrong tries. Try again after ${when}, or ask a founder.`;
+}
+
+export default async function middleware(req) {
+  const url = new URL(req.url);
+  if (OPEN.has(url.pathname)) return;                       // the gate page's own assets
+  if (hasValidCookie(req)) return;                          // continue to the site
+
+  if (url.pathname !== "/__gate" || req.method !== "POST") {
+    if (url.pathname.startsWith("/api/")) {
+      return new Response(JSON.stringify({ error: "Enter the portal password first." }),
+                          { status: 401, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
+    return page("", 401);
+  }
+
+  try {
+    const key = ipKey(req);
+    const mine = await recentFails(`fails/${key}/`);
+    if (mine.length >= FAILS_PER_IP) return page(lockedMessage(mine, true), 429, true);
+    const all = await recentFails("fails/");
+    if (all.length >= GLOBAL_FAILS) return page(lockedMessage(all, false), 429, true);
+
+    const form = await req.formData();
+    const pw = form.get("password") || "";
+    if (pw.length > 0 && pw.length <= 200 && checkPassword(pw)) {
+      const exp = String(Date.now() + COOKIE_DAYS * 86400 * 1000);
+      return new Response(null, { status: 303, headers: {
+        "Location": "/", "Cache-Control": "no-store",
+        "Set-Cookie": `${COOKIE}=${exp}.${sign(exp)}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`,
+      } });
+    }
+    await put(`fails/${key}/${Date.now()}-${crypto.randomBytes(6).toString("hex")}`, "1", {
+      access: "private", addRandomSuffix: false, contentType: "text/plain" });
+    const left = FAILS_PER_IP - mine.length - 1;
+    if (left <= 0) return page(lockedMessage([Date.now(), ...mine], true), 429, true);
+    return page(`Wrong password. ${left} ${left === 1 ? "try" : "tries"} left this week.`, 401);
+  } catch (e) {
+    console.error("gate error", e);
+    return page("The password check is unavailable right now. Try again later.", 503, true);  // fail closed
+  }
+}
