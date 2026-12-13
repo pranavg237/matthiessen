@@ -1,7 +1,7 @@
 {
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://api.matthtc.com/api/:path*" }
+    { "source": "/api/:path*", "destination": "https://mtc-api.andrew.id/api/:path*" }
   ],
   "headers": [
     {

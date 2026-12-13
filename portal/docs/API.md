@@ -1,7 +1,7 @@
 # Member portal API (app.matthtc.com)
 
 The front end in `portal/` is static files on Vercel. Every request it makes goes to
-`/api/...` on its own origin. Vercel forwards `/api/*` to the backend at `https://api.matthtc.com/api/*`
+`/api/...` on its own origin. Vercel forwards `/api/*` to the backend at `https://mtc-api.andrew.id/api/*`
 (`portal/vercel.json`). The backend runs on a Mac mini, reached through a Cloudflare Tunnel or
 Tailscale Funnel, so no port is opened on the mini.
 
