@@ -5,6 +5,10 @@
 // salted hash of the IP: no raw IPs are kept. Founders reset a lockout by deleting the markers
 // (`vercel blob list` / `vercel blob del` with prefix fails/).
 //
+// The form also asks for an email. It isn't checked against any list (there is one shared
+// password); it's only recorded, so founders can see who entered. Each successful entry is stored
+// as logins/<time>-<rand>.json and each failed one carries its email in its fails/ marker.
+//
 // Secrets (Vercel env, never in git): GATE_PASSWORD_HASH (scrypt$N$r$p$salt$hash), GATE_SECRET
 // (cookie signing key), BLOB_READ_WRITE_TOKEN (added by the Blob store link).
 import crypto from "node:crypto";
@@ -18,6 +22,7 @@ const GLOBAL_FAILS = 50;
 const WINDOW_MS = 7 * 24 * 3600 * 1000;
 const COOKIE = "mtc_gate";
 const COOKIE_DAYS = 30;
+const EMAIL_RE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const OPEN = new Set(["/app.css", "/favicon.png", "/favicon.ico", "/robots.txt"]);
 
 function sign(exp) {
@@ -66,15 +71,17 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-function page(message, status = 200, locked = false) {
+function page(message, status = 200, locked = false, email = "") {
   const body = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Members | Matthiessen Trading Company</title><link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/app.css"></head>
 <body><table class="top" width="100%"><tr><td><a href="https://matthtc.com/" class="brand"><img src="/favicon.png" width="28" height="28" alt=""> Matthiessen Trading Company</a> <span class="small">members</span></td></tr></table><hr>
 <div class="box narrow"><h1>Members only</h1>
-${message ? `<p class="${locked ? "err" : "err"}">${esc(message)}</p>` : `<p>Enter the portal password to continue.</p>`}
-${locked ? "" : `<form method="post" action="/__gate"><label for="pw">Password</label>
-<input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
+${message ? `<p class="${locked ? "err" : "err"}">${esc(message)}</p>` : `<p>Enter your email and the portal password to continue.</p>`}
+${locked ? "" : `<form method="post" action="/__gate"><label for="em">Email</label>
+<input id="em" name="email" type="email" autocomplete="email" maxlength="254" required value="${esc(email)}"${email ? "" : " autofocus"}>
+<label for="pw">Password</label>
+<input id="pw" name="password" type="password" autocomplete="current-password" required${email ? " autofocus" : ""}>
 <button type="submit">Enter</button></form>
 <p class="small">You get ${FAILS_PER_IP} wrong tries a week.</p>`}</div>
 <hr><p class="small"><a href="https://matthtc.com/">matthtc.com</a></p></body></html>`;
@@ -109,19 +116,28 @@ export default async function middleware(req) {
     if (all.length >= GLOBAL_FAILS) return page(lockedMessage(all, false), 429, true);
 
     const form = await req.formData();
-    const pw = form.get("password") || "";
+    const pw = String(form.get("password") || "");
+    const email = String(form.get("email") || "").trim().toLowerCase();
+    if (!EMAIL_RE.test(email) || email.length > 254) return page("Enter a valid email address.", 400, false, email);
+    const now = Date.now();
+    const record = JSON.stringify({ email, at: new Date(now).toISOString(), ip: key,
+                                    ua: (req.headers.get("user-agent") || "").slice(0, 200) });
+    const id = `${now}-${crypto.randomBytes(6).toString("hex")}`;
     if (pw.length > 0 && pw.length <= 200 && checkPassword(pw)) {
+      await put(`logins/${id}.json`, record, { access: "private", addRandomSuffix: false, contentType: "application/json" });
+      console.log("gate login", email);
       const exp = String(Date.now() + COOKIE_DAYS * 86400 * 1000);
       return new Response(null, { status: 303, headers: {
         "Location": "/", "Cache-Control": "no-store",
         "Set-Cookie": `${COOKIE}=${exp}.${sign(exp)}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`,
       } });
     }
-    await put(`fails/${key}/${Date.now()}-${crypto.randomBytes(6).toString("hex")}`, "1", {
-      access: "private", addRandomSuffix: false, contentType: "text/plain" });
+    await put(`fails/${key}/${id}.json`, record, {
+      access: "private", addRandomSuffix: false, contentType: "application/json" });
+    console.log("gate wrong password", email);
     const left = FAILS_PER_IP - mine.length - 1;
     if (left <= 0) return page(lockedMessage([Date.now(), ...mine], true), 429, true);
-    return page(`Wrong password. ${left} ${left === 1 ? "try" : "tries"} left this week.`, 401);
+    return page(`Wrong password. ${left} ${left === 1 ? "try" : "tries"} left this week.`, 401, false, email);
   } catch (e) {
     console.error("gate error", e);
     return page("The password check is unavailable right now. Try again later.", 503, true);  // fail closed

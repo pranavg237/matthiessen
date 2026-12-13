@@ -16,7 +16,9 @@ review, backtest and paper record, and see the firm's paper book.
 password. It allows 3 wrong tries per visitor IP and 50 in total, in a rolling 7 days, and a
 correct password gives a signed 30-day cookie. The password's scrypt hash and the cookie key
 live only in Vercel env vars (`GATE_PASSWORD_HASH`, `GATE_SECRET`). Failed tries are stored in
-the private Blob store `matthtc-gate` under `fails/`; delete them there to lift a lockout. To
+the private Blob store `matthtc-gate` under `fails/`; delete them there to lift a lockout. The form also asks
+for an email. It isn't checked (the password is shared), only recorded: see who entered with
+`vercel env pull .env.local --environment production && node tools/logins.mjs [days]`. To
 change the password, replace `GATE_PASSWORD_HASH` (format `scrypt$N$r$p$salt_b64$hash_b64`) and
 redeploy.
 
