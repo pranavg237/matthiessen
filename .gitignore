@@ -19,6 +19,5 @@ build/
 
 # vercel link (project ids)
 .vercel
-site/.vercel
 
 .DS_Store

@@ -3,7 +3,6 @@
 Everything for [matthtc.com](https://matthtc.com) and the trading engine behind it.
 
 ```
-site/      the website (static HTML, deployed to Vercel)
 engine/    the trading engine: strategy runtime, risk gateway, paper broker, ledger, payouts
 infra/     setting up the Mac mini cluster: production box, access, local AI endpoint
 docs/      how it all works, for members and for founders
@@ -51,13 +50,8 @@ Python 3.11+, no dependencies. `pip install -e engine` gives you the `mtc` comma
 
 ## Website
 
-Pages are plain HTML in `site/`. Shared header, footer and the Research page are generated:
-edit `site/tools/gen.py` (or `research_page.py`, `pitch.html`), then
-
-```sh
-python3 site/tools/gen.py
-cd site && vercel deploy --prod --yes --scope deo-favente-corp
-```
+The websites (matthtc.com and the members' portal at app.matthtc.com) moved to their own
+private repo, github.com/matthiessentc/site. Their history up to the move is still here.
 
 ## This repo is public
 

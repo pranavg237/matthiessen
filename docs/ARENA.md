@@ -191,7 +191,7 @@ against a real server on an ephemeral port.
 ## Link for the careers page
 
 Not added yet. When the arena has a public address, a line like this fits at the end of the
-"Here's how it works" paragraph in `site/careers.html`:
+"Here's how it works" paragraph in `site/careers.html` (in the matthiessentc/site repo):
 
 ```html
 <p>Want to show us how you trade? Ask for an invite code to <a href="https://arena.matthtc.com/">the arena</a>, our paper-trading game. It uses pretend money and made-up prices.</p>

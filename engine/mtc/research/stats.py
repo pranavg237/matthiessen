@@ -1,4 +1,4 @@
-"""Statistics for judging backtests (see site/statistics.html).
+"""Statistics for judging backtests (see matthtc.com/statistics).
 
 Conventions: inputs are per-period series (daily P&L in dollars or daily returns; Sharpe-type
 numbers are scale-free, so either works). `sharpe` is annualized. PSR/DSR work internally with
