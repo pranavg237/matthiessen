@@ -59,8 +59,10 @@ def cmd_event_study(a) -> None:
         horizons = sorted({int(h) for h in a.horizons.split(",") if h.strip()})
     except ValueError:
         sys.exit(f"--horizons must be integers like 1,5,20,60, got {a.horizons!r}")
-    if not horizons or horizons[0] < 1 or a.quantiles < 2:
-        sys.exit("need at least one horizon >= 1 and at least 2 quantiles")
+    if not horizons or horizons[0] < 1 or a.quantiles < 1:
+        sys.exit("need at least one horizon >= 1 and at least 1 quantile")
+    # --quantiles 1: every event is in the one group, so "long" is all events (for signals that
+    # are events with no strength, like a filing); the long-short lines are then meaningless
     start, end = _dt(a.start), _dt(a.end, end_of_day=True)
     universe = Universe.from_csv(a.universe) if a.universe else None
     wanted = None                                   # with a universe, only its symbols are needed

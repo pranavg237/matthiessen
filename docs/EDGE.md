@@ -938,3 +938,9 @@ which hurts 13Ds (takeovers are a main payoff of activism). The liquid-universe 
 days of history, which is why the spin-off test runs without it.
 
 **Trials.** 2 (one per family).
+
+**Amendment before rerun (2026-12-13).** The registered spin-off benchmark (equal-weight over
+every price file) is broken: penny stocks and bad adjusted series give it absurd returns (the
+first run showed -144% "abnormal" over 250 days). That run is uninformative, not a fail. Rerun
+once with benchmark IWM (primary: spin-offs are mostly small and mid caps), SPY reported
+alongside, everything else unchanged. Spin-off trials: 2.
