@@ -1,4 +1,4 @@
-"""Example: fade moves away from a rolling mean (see matthtc.com/stat-arb).
+"""Example: fade moves away from a rolling mean (see https://matthtc.com/stat-arb.html).
 
 Toy strategy for learning the interface. It has no edge on real data.
 """
