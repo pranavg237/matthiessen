@@ -150,7 +150,7 @@ Things to check through the Vercel proxy:
   which.
 
 The whole of `app.matthtc.com`, including `/api/*`, sits behind a portal password
-(`portal/middleware.js`: 5 wrong tries per IP per week, then a signed cookie). Requests that
+(`portal/middleware.js`: 3 wrong tries per IP per week, then a signed cookie). Requests that
 come through Vercel have therefore passed that gate first. It's an extra layer, not your auth:
 the backend is also reachable directly at the tunnel URL. So auth and quotas must stand on
 their own, and per-IP rate limits are best-effort only (`X-Forwarded-For` can be faked there).

@@ -13,7 +13,7 @@ import { ipAddress } from "@vercel/functions";
 
 export const config = { runtime: "nodejs", matcher: "/:path*" };
 
-const FAILS_PER_IP = 5;
+const FAILS_PER_IP = 3;
 const GLOBAL_FAILS = 50;
 const WINDOW_MS = 7 * 24 * 3600 * 1000;
 const COOKIE = "mtc_gate";

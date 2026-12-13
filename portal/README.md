@@ -13,7 +13,7 @@ review, backtest and paper record, and see the firm's paper book.
   "DEMO DATA" banner. Login `demo@example.edu` / `demo-password`, invite code `DEMO`.
 
 **Password gate:** `middleware.js` puts the whole site, including `/api/*`, behind one portal
-password. It allows 5 wrong tries per visitor IP and 50 in total, in a rolling 7 days, and a
+password. It allows 3 wrong tries per visitor IP and 50 in total, in a rolling 7 days, and a
 correct password gives a signed 30-day cookie. The password's scrypt hash and the cookie key
 live only in Vercel env vars (`GATE_PASSWORD_HASH`, `GATE_SECRET`). Failed tries are stored in
 the private Blob store `matthtc-gate` under `fails/`; delete them there to lift a lockout. To
