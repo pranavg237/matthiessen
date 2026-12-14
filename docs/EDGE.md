@@ -1069,3 +1069,15 @@ both halves are positive. **Fails** on Sharpe (0.41 < 0.5) and t (1.69 < 2). The
 cut costs as intended, but the wide-discount funds' outperformance also fades after 20 days, so
 net long-only stays around 1%/yr: too small to be worth a book. Per the registration, no more
 CEF long-only variants. Trials in this family: 2.
+
+## Low accruals, long-only (member research, replicated)   status: fails on the full universe (2026-12-14)
+
+A member's registered test (accruals = (NI − CFO) / average assets from first-filed 10-K XBRL,
+top tercile, hold 250, non-financials, 2010–2020 in-sample) passed on 205 symbols (+8.5%/yr vs
+equal weight, t 2.38, but 107 picks from 36 companies) and then failed its own overfitting check
+(PBO 0.75). Replicated here with the member's signal code on all cached filers: 26,438 events
+from 2,698 companies, 7,355 measured in 2010–2020 (weekly liquid universe). Long − benchmark net
++2.96%/yr, Sharpe 0.46, NW t 1.34 (`--entry-lag 1`: +2.68%, 0.43, 1.20); long − short net
++0.3%/yr. **Fails.** The top tercile leads at 60–120 days (+4.5% vs +1.3% at 120), which is the
+only lead worth a registered follow-up. 2021+ untouched. Caveat: about 700 large names lack a
+cached filing list.
