@@ -1042,7 +1042,7 @@ Alpaca often won't have for small CEFs, and the firm's books are long-only; (2) 
 version with much lower costs (limit orders, longer holds, a turnover buffer). Trials: 1.
 
 
-### CEF trial 2: long-only, 60-day hold   status: pre-registered 2026-12-13, not yet run
+### CEF trial 2: long-only, 60-day hold   status: fails (run once 2026-12-13); CEF long-only closed
 
 Registered after seeing trial 1, so it counts as trial 2 of this family and is judged with
 that in mind. Motive: trial 1's long side earned about 2.9%/yr gross but turned over 5x a
@@ -1054,3 +1054,18 @@ funds keep outperforming past 20 days.
 - **Pass:** same bar as trial 1 (long - benchmark net Sharpe >= 0.5, NW t >= 2, positive in
   2013-2019 and 2020-2026, still positive with `--entry-lag 1`), plus deflated Sharpe at 2 trials.
 - No further CEF long-only variants after this one, whatever the result.
+
+**Result (run once as registered, 2026-12-13).** Same 168,831 measured events.
+
+| | ann ret | Sharpe | NW t |
+|---|---|---|---|
+| **long - benchmark net (registered)** | **+1.05%/yr** | **0.41** | **1.69** |
+| same, `--entry-lag 1` | +1.12%/yr | 0.44 | 1.93 |
+| long - short gross | +4.40%/yr | 1.00 | 3.76 |
+| long - short net | +2.35%/yr | 0.53 | 2.01 |
+
+By year, long - benchmark net sums to about +1.7% over 2013-2019 and +8.5% over 2020-2026, so
+both halves are positive. **Fails** on Sharpe (0.41 < 0.5) and t (1.69 < 2). The longer hold
+cut costs as intended, but the wide-discount funds' outperformance also fades after 20 days, so
+net long-only stays around 1%/yr: too small to be worth a book. Per the registration, no more
+CEF long-only variants. Trials in this family: 2.
