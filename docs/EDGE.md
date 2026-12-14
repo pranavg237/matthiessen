@@ -1041,3 +1041,16 @@ What it would take, each a new trial, not run: (1) shorting rich CEFs, which nee
 Alpaca often won't have for small CEFs, and the firm's books are long-only; (2) a long-only
 version with much lower costs (limit orders, longer holds, a turnover buffer). Trials: 1.
 
+
+### CEF trial 2: long-only, 60-day hold   status: pre-registered 2026-12-13, not yet run
+
+Registered after seeing trial 1, so it counts as trial 2 of this family and is judged with
+that in mind. Motive: trial 1's long side earned about 2.9%/yr gross but turned over 5x a
+year. A longer hold cuts trading costs by two-thirds. The question is whether the wide-discount
+funds keep outperforming past 20 days.
+
+- Same funds, signal (`cefz`, Friday, -z), universe and costs (`--no-spread --cost-bps 25`) as
+  trial 1. Only change: `--horizons 5,20,60 --hold 60`.
+- **Pass:** same bar as trial 1 (long - benchmark net Sharpe >= 0.5, NW t >= 2, positive in
+  2013-2019 and 2020-2026, still positive with `--entry-lag 1`), plus deflated Sharpe at 2 trials.
+- No further CEF long-only variants after this one, whatever the result.
