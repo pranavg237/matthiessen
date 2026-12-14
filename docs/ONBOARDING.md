@@ -59,6 +59,10 @@ params = { size = 50 }
 limits = { max_position = 50, max_order_qty = 50, max_gross = 10000, daily_loss_limit = 300 }
 ```
 
+Once that block is pushed to your repo in the `matthiessentc` organization, the firm's machine
+backtests it on every push and ranks it under Firm → Repos on app.matthtc.com. See
+[REPO-RUNS.md](REPO-RUNS.md) for what runs and what the sandbox can see.
+
 ## 4. Backtest honestly
 
 ```sh

@@ -76,6 +76,12 @@ reports/          outputs worth keeping (small files only)
 
 `.gitignore` must cover `data/`, `state/`, `.env*`, `*.db`, caches and large outputs.
 
+**The firm runs this repo automatically.** Every push to the default branch is backtested in
+the firm's sandbox: no network, data cut before the hold-out, backtest only. The results are
+ranked on app.matthtc.com (Firm → Repos). Read `docs/REPO-RUNS.md` in the engine. Keep
+`config/*.toml` strategy blocks runnable, or add an `mtc-run.toml` that says what to run. Every
+pushed variant counts as a trial.
+
 ## Submitting
 
 When a strategy has cleared rung 4, help me submit it at https://app.matthtc.com (Firm →
