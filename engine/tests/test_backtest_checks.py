@@ -10,6 +10,7 @@ from pathlib import Path
 from mtc import cli
 from mtc.brokers.delayed import DelayedBroker
 from mtc.brokers.paper import PaperBroker
+from mtc.brokers.tradefrom import TradeFromBroker
 from mtc.types import Bar, Order, Side
 
 T0 = datetime(2024, 1, 2, 16)
@@ -49,6 +50,27 @@ class DelayedBrokerTest(unittest.TestCase):
             self.assertEqual(b.on_bar(bar("X", d, 100)), [])
 
 
+class TradeFromBrokerTest(unittest.TestCase):
+    def test_nothing_fills_before_the_start(self):
+        b = TradeFromBroker(PaperBroker(0, 0), (T0 + timedelta(days=3)).date())
+        b.on_bar(bar("X", 0, 100))
+        b.submit(Order("s", "X", Side.BUY, 1))
+        self.assertEqual(b.on_bar(bar("X", 1, 101)), [])
+        self.assertEqual(len(b.drain_cancels()), 1)
+        b.submit(Order("s", "X", Side.BUY, 1))           # decided after day 2's close
+        b.on_bar(bar("X", 2, 102))                        # day 2 < start: cancelled
+        b.submit(Order("s", "X", Side.BUY, 1))
+        f = b.on_bar(bar("X", 3, 103))                    # first allowed day: fills at its open
+        self.assertEqual([x.price for x in f], [103])
+
+    def test_same_timing_as_plain_broker_after_start(self):
+        plain, wrapped = PaperBroker(0, 0), TradeFromBroker(PaperBroker(0, 0), T0.date())
+        for br in (plain, wrapped):
+            br.on_bar(bar("X", 0, 100))
+            br.submit(Order("s", "X", Side.BUY, 1))
+        self.assertEqual([x.price for x in plain.on_bar(bar("X", 1, 105))], [x.price for x in wrapped.on_bar(bar("X", 1, 105))])
+
+
 class BacktestFlagsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -76,6 +98,10 @@ class BacktestFlagsTest(unittest.TestCase):
         rows = self.run_bt("--exclude", "AAA")
         self.assertTrue(rows)
         self.assertNotIn("AAA", {s for s, _ in rows})
+
+    def test_trade_from_has_no_fills_before_it(self):
+        con_rows = self.run_bt("--trade-from", "2099-01-01")
+        self.assertEqual(con_rows, [])
 
     def test_entry_delay_changes_fills(self):
         self.assertNotEqual(self.run_bt(), self.run_bt("--entry-delay", "1"))

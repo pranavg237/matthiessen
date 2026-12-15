@@ -109,7 +109,8 @@ def _run(a, mode, broker, db, firm=None):
 def cmd_backtest(a):
     """Robustness options (the report card the firm runs on every member repo, docs/REPO-RUNS.md):
     --entry-delay N holds every order N extra bars, --cost-mult X scales fees and slippage,
-    --exclude A,B drops those symbols from the data entirely."""
+    --exclude A,B drops those symbols from the data entirely, --trade-from DATE warms up from
+    --start but fills nothing before DATE."""
     import tempfile
     db = a.db or str(Path(tempfile.mkdtemp()) / "backtest.db")
     firm = config_mod.load(a.config)
@@ -120,6 +121,9 @@ def cmd_backtest(a):
         firm.fee_bps *= a.cost_mult
         firm.fee_per_share *= a.cost_mult
     broker = _paper_broker(firm)
+    if a.trade_from:
+        from .brokers.tradefrom import TradeFromBroker
+        broker = TradeFromBroker(broker, _date(a.trade_from).date())
     if a.entry_delay:
         from .brokers.delayed import DelayedBroker
         broker = DelayedBroker(broker, a.entry_delay)
@@ -217,6 +221,8 @@ def main(argv=None):
             s.add_argument("--entry-delay", type=int, default=0, help="hold every order this many extra bars")
             s.add_argument("--cost-mult", type=float, default=1.0, help="multiply fees and slippage")
             s.add_argument("--exclude", help="comma list of symbols to drop from the data")
+            s.add_argument("--trade-from", help="warm up from --start but fill no order before this date "
+                           "(forward/shadow paper books, docs/REPO-RUNS.md)")
         if name == "live":
             s.add_argument("--broker", required=True, help="module:Class of a live broker adapter")
         s.set_defaults(fn=fn)

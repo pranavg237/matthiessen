@@ -95,6 +95,25 @@ What each one catches:
 
 Most ideas fail at least one. That's the normal result, and finding it out is useful work.
 
+## Forward books: the ranking that counts
+
+When a strategy passes the report card, the firm starts a **forward book** for it: your exact code
+and config at that commit, frozen, simulated on every new trading day after costs. No money or
+broker is involved. The portal's Rankings page leads with forward results, and a book is ranked
+there once it has 63 trading days (about three months).
+
+- **Frozen:** later pushes don't change a running book. A newer version that also passes starts
+  its own book, and you can retire old ones (at most 3 active per repo).
+- **Replayed daily** from scratch with `mtc backtest ... --trade-from <start date>`: the strategy
+  warms up on earlier data, but nothing before the start date counts. You can run the same thing
+  yourself on any date range.
+- **You get the numbers only:** return, Sharpe, alpha against SPY, drawdown and the curve, next to
+  your backtest's. Logs aren't shown, because the replay reads data past the hold-out.
+
+A backtest that looks great and a forward book that goes nowhere is the most common result in
+this business. Months of forward results are what earn a strategy a founder's review for real
+paper and live capital.
+
 ## What counts as a trial
 
 Every distinct (strategy, params, config) the runner has ever backtested from your repo counts as
