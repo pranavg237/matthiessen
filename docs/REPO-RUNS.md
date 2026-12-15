@@ -70,6 +70,31 @@ For each strategy, the runner reports:
 The full log and any `.json`, `.csv`, `.txt`, `.md` or `.png` files your run writes to `out/` are
 kept on the job page.
 
+## The report card
+
+A backtest number alone is easy to fool, so every strategy also gets six checks on the same
+period and data. **A strategy is ranked only if it passes every check** (a skipped check doesn't
+count against it). You can run the same checks yourself before you push:
+
+| Check | How | Passes if |
+|---|---|---|
+| Both halves | split the period at its middle trading day | alpha vs SPY positive in each half |
+| Entry one day late | `mtc backtest ... --entry-delay 1` | Sharpe and alpha still positive |
+| Double costs | `mtc backtest ... --cost-mult 2` | alpha still positive |
+| Without the top 5 names | `mtc backtest ... --exclude A,B,C,D,E` (the 5 symbols that made the most) | return still positive; skipped if fewer than 10 symbols traded |
+| Alpha vs SPY | Newey-West, 5 lags | t >= 2 and information ratio >= 0.5 |
+| Deflated Sharpe | at your repo's trial count | DSR >= 0.95 |
+
+What each one catches:
+- **Halves:** an edge that lived in one period and is gone.
+- **Entry delay:** look-ahead. A real signal survives trading a day later; one that used
+  information it couldn't have had usually doesn't.
+- **Double costs:** an edge that only exists at optimistic trading costs.
+- **Top 5:** a result carried by one or two lucky stocks.
+- **Alpha and DSR:** the firm's usual bar, adjusted for how many variants you tried.
+
+Most ideas fail at least one. That's the normal result, and finding it out is useful work.
+
 ## What counts as a trial
 
 Every distinct (strategy, params, config) the runner has ever backtested from your repo counts as

@@ -77,8 +77,8 @@ def _warn_no_signals(eng, signals) -> None:
               file=sys.stderr)
 
 
-def _run(a, mode, broker, db):
-    firm = config_mod.load(a.config)
+def _run(a, mode, broker, db, firm=None):
+    firm = firm or config_mod.load(a.config)
     only = [a.strategy] if getattr(a, "strategy", None) else None
     if only and only[0] not in firm.strategies:
         sys.exit(f"unknown strategy {only[0]!r}")
@@ -90,7 +90,13 @@ def _run(a, mode, broker, db):
     if not eng.active:
         sys.exit(f"no strategies at a stage that runs in {mode} mode")
     _warn_no_signals(eng, signals)
-    bars = feed(a.data, _symbols(firm, list(eng.active)), _date(a.start), _date(a.end))
+    excl = {x.strip().upper() for x in (getattr(a, "exclude", None) or "").split(",") if x.strip()}
+    syms = _symbols(firm, list(eng.active))
+    if excl and syms is not None:
+        syms = [x for x in syms if x.upper() not in excl]
+    bars = feed(a.data, syms, _date(a.start), _date(a.end))
+    if excl:
+        bars = (b for b in bars if b.symbol.upper() not in excl)
     traded = eng.run(bars)
     print(f"{mode}: {len(eng.active)} strateg{'y' if len(eng.active) == 1 else 'ies'}, {traded} new bars traded")
     for name in eng.active:
@@ -101,9 +107,23 @@ def _run(a, mode, broker, db):
 
 
 def cmd_backtest(a):
+    """Robustness options (the report card the firm runs on every member repo, docs/REPO-RUNS.md):
+    --entry-delay N holds every order N extra bars, --cost-mult X scales fees and slippage,
+    --exclude A,B drops those symbols from the data entirely."""
     import tempfile
     db = a.db or str(Path(tempfile.mkdtemp()) / "backtest.db")
-    _run(a, "backtest", _paper_broker(config_mod.load(a.config)), db)
+    firm = config_mod.load(a.config)
+    if a.cost_mult != 1.0:
+        if a.cost_mult < 0:
+            sys.exit("--cost-mult must be >= 0")
+        firm.slippage_bps *= a.cost_mult
+        firm.fee_bps *= a.cost_mult
+        firm.fee_per_share *= a.cost_mult
+    broker = _paper_broker(firm)
+    if a.entry_delay:
+        from .brokers.delayed import DelayedBroker
+        broker = DelayedBroker(broker, a.entry_delay)
+    _run(a, "backtest", broker, db, firm=firm)
     print(f"ledger: {db}")
 
 
@@ -193,6 +213,10 @@ def main(argv=None):
         s.add_argument("--db")
         s.add_argument("--signals-db", help="SignalStore for strategies that read ctx.signals "
                        "(PEAD and other event strategies trade nothing without it)")
+        if name == "backtest":
+            s.add_argument("--entry-delay", type=int, default=0, help="hold every order this many extra bars")
+            s.add_argument("--cost-mult", type=float, default=1.0, help="multiply fees and slippage")
+            s.add_argument("--exclude", help="comma list of symbols to drop from the data")
         if name == "live":
             s.add_argument("--broker", required=True, help="module:Class of a live broker adapter")
         s.set_defaults(fn=fn)
