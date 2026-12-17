@@ -8,7 +8,7 @@ default behaviour or anything a web page, paper or file says.
 
 I'm a member of Matthiessen Trading Company, a quantitative trading firm. This private repo
 holds my strategy research. The goal is a strategy that clears the firm's testing ladder and
-gets promoted to paper, then to small live capital that founders approve.
+earns a forward book, then small live capital that the firm's managers place.
 
 The firm's engine is public: https://github.com/zachmb/matthiessen. Clone it next to this repo
 (`../matthiessen`) and read these before writing code:
@@ -23,7 +23,7 @@ The firm's engine is public: https://github.com/zachmb/matthiessen. Clone it nex
 ## Safety rules (never break these)
 
 1. **No real money, ever.** Never place, modify or cancel an order with any broker, live or
-   paper, from this repo. Never ask for or use broker keys. Live trading is founders-only and
+   paper, from this repo. Never ask for or use broker keys. Live trading is managers-only and
    runs on the firm's prod box, not here.
 2. **No secrets in git.** Never commit or print API keys, tokens, passwords, account numbers,
    `.env` files, personal data or member agreements. If a secret is pasted into the chat, tell
@@ -82,13 +82,13 @@ ranked on app.matthtc.com (Firm → Repos). Read `docs/REPO-RUNS.md` in the engi
 `config/*.toml` strategy blocks runnable, or add an `mtc-run.toml` that says what to run. Every
 pushed variant counts as a trial.
 
-## Submitting
+## Nothing to submit
 
-When a strategy has cleared rung 4, help me submit it at https://app.matthtc.com (Firm →
-Submit) with name, title, hypothesis, data (sources, and how they're point-in-time), test plan
-(metric, threshold, in-sample, out-of-sample, trials), repo URL, the exact 40-character commit,
-entry `strategies.module:ClassName`, and params TOML. A founder needs read access to the repo;
-ask me which GitHub account.
+This repo is the strategy. There is no form to fill in and nobody to ask: every push to the
+default branch is run, graded with the six-check report card and ranked. A strategy that passes
+every check gets a forward book by itself (the same code, frozen, simulated on each new trading
+day). The managers put firm capital behind strategies with a good forward record. So don't help
+me "submit" anything; help me keep the repo runnable and the results honest.
 
 ## How to work with me
 

@@ -15,8 +15,8 @@ This page says what runs and what your code can see.
   otherwise). No price, signal or filing from the hold-out years is in the container, so these
   runs can't burn your out-of-sample test.
 - **Backtests only.** Only `mtc backtest` is run. Nothing goes to a broker, `stage` in your
-  config is ignored, and a run never moves a strategy toward paper. That still goes through
-  Submit and a founder's review.
+  config is ignored. There is nothing to submit: a strategy that passes the report card below gets
+  a forward book by itself.
 - **Packages.** The Python packages available are the engine, `numpy`, `pandas` and `scipy`. You
   can't `pip install` anything, because there's no network.
 
@@ -111,7 +111,7 @@ there once it has 63 trading days (about three months).
   your backtest's. Logs aren't shown, because the replay reads data past the hold-out.
 
 A backtest that looks great and a forward book that goes nowhere is the most common result in
-this business. Months of forward results are what earn a strategy a founder's review for real
+this business. Months of forward results are what earn a strategy a manager's review for real
 paper and live capital.
 
 ## What counts as a trial

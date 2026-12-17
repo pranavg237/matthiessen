@@ -4,16 +4,23 @@ Welcome. Here's how you go from an idea to trading it with firm money.
 
 ## 1. Set up
 
+Make your own strategy repo. Nobody has to create it or approve it: on app.matthtc.com, Home (or
+Firm → My repos) has a "Create your repo on GitHub" button that starts it from the firm's
+template in the `matthiessentc` organization, with a working example strategy. The portal
+connects it to you within a minute.
+
 ```sh
-git clone <the strategies repo you were added to>
+git clone https://github.com/matthiessentc/<your-repo>
+git clone https://github.com/zachmb/matthiessen
 cd matthiessen/engine
 python3 -m mtc.cli synth        # sample data
 python3 -m mtc.cli backtest     # make sure everything runs
 ```
 
 You also get:
-- a login on the research Mac minis (over Tailscale; a founder will send the invite)
-- a personal key for the local AI models (`MTC_LLM_URL`, `MTC_LLM_KEY`, see `mtc/llm.py`)
+- a login on the research Mac minis (over Tailscale; a manager will send the invite)
+- a personal key for the firm's AI models, which you make yourself on app.matthtc.com
+  (Research → AI API keys). It's an OpenAI-compatible API at `https://app.matthtc.com/v1`.
 
 Using Claude Code? Copy [`templates/CLAUDE.md`](../templates/CLAUDE.md) to the root of your
 strategy repo. It gives Claude the firm's process and safety rules (no orders, no secrets, no
@@ -73,17 +80,15 @@ python3 -m mtc.cli backtest -s yourname-myidea --start 2026-01-01   # hold-out p
 Read [Statistics & Overfitting](https://matthtc.com/statistics.html) first. Count every
 variant you tried. A Sharpe of 2 from the best of 50 tries is probably nothing.
 
-## 5. Paper, then live
+## 5. Forward book, then live
 
-Open a pull request moving your strategy to `stage = "paper"`. Once it has run in paper for a
-few weeks:
+There's nothing to submit. When a pushed strategy passes all six report-card checks, the firm
+starts a forward book for it by itself: your code at that commit, frozen, simulated on every new
+trading day ([REPO-RUNS.md](REPO-RUNS.md), "Forward books"). Rankings on app.matthtc.com lead
+with forward results.
 
-```sh
-python3 -m mtc.cli review yourname-myidea
-```
-
-If it passes, open a PR moving it to `live` with a small allocation. A founder reviews the
-results with you. Strategies that keep tracking their paper results get more capital.
+The managers put a small live allocation behind strategies with a good forward record, and they
+place every trade. Strategies that keep tracking their forward results get more capital.
 
 ## Money
 
