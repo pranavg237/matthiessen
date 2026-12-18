@@ -500,6 +500,25 @@ class EpsTest(unittest.TestCase):
         before = compute_sue("T", 1, qs, splits)[-2]                 # pre-split quarter: untouched basis
         self.assertAlmostEqual(before.ue, 0.20)
 
+    def test_late_split_does_not_produce_phantom_inverse(self):
+        # 2:1 split takes effect after Q2 2016. The Q3 2016 10-Q has no comparatives, so the split
+        # is only seen in the Q1 2017 10-Q. The Q3 2017 10-Q re-reports Q3 2016 unchanged (it was
+        # already post-split): that must not read as a 1:2 reverse split.
+        rows = series([2.00, 2.20, 2.40, 2.60]) + [
+            fact("2016-01-01", "2016-03-31", 1.00, "2016-05-05"),
+            fact("2016-04-01", "2016-06-30", 1.10, "2016-08-05"),
+            fact("2016-07-01", "2016-09-30", 0.60, "2016-11-05"),          # post-split, no comparative
+            fact("2017-01-01", "2017-03-31", 0.55, "2017-05-05"),
+            fact("2016-01-01", "2016-03-31", 0.50, "2017-05-05"),          # comparative restated /2
+            fact("2017-07-01", "2017-09-30", 0.65, "2017-11-05"),
+            fact("2016-07-01", "2016-09-30", 0.60, "2017-11-05")]          # comparative, unchanged
+        qs, splits = quarterly_eps(facts_json(rows))
+        self.assertEqual(splits, [(date(2016, 11, 5), 2)])
+        match_announcements(qs, [])
+        ev = [e for e in compute_sue("T", 1, qs, splits) if e.period_end == date(2017, 9, 30)][0]
+        self.assertAlmostEqual(ev.eps_lag4, 0.60)
+        self.assertAlmostEqual(ev.ue, 0.05)
+
     def test_split_adjusts_derived_q4(self):
         rows = [qfact(2015, 1, 2.00), qfact(2015, 2, 2.00), qfact(2015, 3, 1.00),       # Q3 already post-split
                 fact("2015-04-01", "2015-06-30", 1.00, "2015-11-05"),

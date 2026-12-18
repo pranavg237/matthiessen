@@ -122,7 +122,9 @@ def detect_splits(facts: list[dict]) -> list[tuple[date, float]]:
     Walks filings in order. Each re-reported period gives old/new (old first rescaled by the
     splits already found). A split is recorded when the re-reported periods agree on one ratio
     beyond 1.45x (two that match a common split ratio, or three on any ratio), or when the
-    only re-reported period lands within 3% of a common split ratio. It is a heuristic: a
+    only re-reported period lands within 3% of a common split ratio. A period re-reported
+    unchanged moves any split dated between its two filings back to the earlier one, since that
+    value was already on the new basis. It is a heuristic: a
     restatement that happens to scale EPS by a clean multiple would be read as a split."""
     by_filing: dict[tuple[date, str], dict] = {}
     for f in facts:
@@ -137,7 +139,17 @@ def detect_splits(facts: list[dict]) -> list[tuple[date, float]]:
             old, old_filed = last[key]
             if old_filed >= filed or abs(old) < 0.05 or abs(new) < 0.05 or (old > 0) != (new > 0):
                 continue
-            ratios.append((old / split_factor(splits, old_filed, filed) / new, 0.02 + 0.01 / abs(new)))
+            tol = 0.02 + 0.01 / abs(new)
+            factor = split_factor(splits, old_filed, filed)
+            if factor != 1 and abs(old / new - 1) <= tol:
+                # Re-reported unchanged, so the old value was already on today's basis: every split
+                # dated between the two filings took effect no later than `old_filed`. Without this,
+                # a split found late (dated at the filing that restated a comparative) rescales the
+                # values filed in between a second time, and the next restatement reads as the
+                # inverse split; the pair then recurs every year (TSCO x2 / x0.5, 2011-2026).
+                splits = [(old_filed if old_filed < when <= filed else when, r) for when, r in splits]
+                continue
+            ratios.append((old / factor / new, tol))
         if ratios:
             m = statistics.median(r for r, _ in ratios)
             if m > MIN_SPLIT or m < 1 / MIN_SPLIT:
@@ -149,7 +161,7 @@ def detect_splits(facts: list[dict]) -> list[tuple[date, float]]:
                     splits.append((filed, snapped))
         for key, new in vals.items():
             last[key] = (new, filed)
-    return splits
+    return sorted(splits)
 
 
 # ---- quarterly series ---------------------------------------------------------------------
